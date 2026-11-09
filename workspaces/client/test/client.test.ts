@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DeveloperError } from '@leyyo/core';
+import { DeveloperError, ErrorDef, errorTexts, UnprocessableContentError } from '@leyyo/core';
+import { texts } from '@leyyo/common-i18n';
 import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
 import { textClient, type TextQuery, type TextReader } from '@leyyo/i18n-client';
 
@@ -14,6 +15,9 @@ class FakeReader implements TextReader {
   readonly catalogsOf: Record<string, Record<string, TextDoc>> = {
     'company.p.web': {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
+      'company.p#errors': {
+        OrderLockedError: { tr: 'Sipariş {{id}} kilitli', en: 'Order {{id}} is locked' },
+      },
       'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
     },
   };
@@ -83,7 +87,11 @@ describe('[1.1] reads', () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const first = await textClient.bundleValues(['company.p.web', 'company.none']);
-    expect(Object.keys(first)).toEqual(['company.p.Task#properties', 'company.p.TaskStatus']);
+    expect(Object.keys(first)).toEqual([
+      'company.p.Task#properties',
+      'company.p#errors',
+      'company.p.TaskStatus',
+    ]);
     await textClient.bundleValues(['company.p.web', 'company.none']);
     expect(await textClient.catalogValues(['company.p.TaskStatus', 'company.x'])).toEqual({
       'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
@@ -155,11 +163,13 @@ describe('[1.2] changes', () => {
     textClient.configure({ mode: 'server', reader: new FakeReader() });
     expect(await textClient.source(['company.p.web']).load()).toEqual({
       tr: {
-        'company.p.Task#properties': { code: 'Görev no' },
+        'company.p.Task': { property: { code: 'Görev no' } },
+        'company.p.error': { OrderLockedError: 'Sipariş {{id}} kilitli' },
         'company.p.TaskStatus': { todo: 'Yapılacak' },
       },
       en: {
-        'company.p.Task#properties': { code: 'Task no' },
+        'company.p.Task': { property: { code: 'Task no' } },
+        'company.p.error': { OrderLockedError: 'Order {{id}} is locked' },
         'company.p.TaskStatus': { todo: 'Todo' },
       },
     });
@@ -211,5 +221,37 @@ describe('[1.4] languages', () => {
     expect(unknown).toEqual({ 'company.p.TaskStatus': { todo: 'Todo' } });
     expect(reader.calls.filter((c) => c === 'languages').length).toBe(1);
     expect(reader.calls.filter((c) => c.startsWith('catalogs')).length).toBe(2);
+  });
+});
+
+describe('[1.5] the texts of common-i18n', () => {
+  it('[1.5.1] catalogs become txt roots; a live source loads the changed error texts again', async () => {
+    @ErrorDef({ fqn: 'company.p.OrderLockedError', message: 'order locked' })
+    class OrderLockedError extends UnprocessableContentError {}
+    textClient.configure({ mode: 'server', reader: new FakeReader() });
+    texts.useRemote(textClient.source(['company.p.web'], { isLive: true }));
+    await texts.loadRemote();
+    expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe('Sipariş 7 kilitli');
+    expect(texts.find('company.p.Task', 'property.code', { language: 'en' })).toBe('Task no');
+    expect(texts.find('company.p.TaskStatus', 'todo', { language: 'en' })).toBe('Todo');
+    await textClient.applyCatalogs({
+      catalogs: { 'company.p#errors': { OrderLockedError: { tr: 'Sipariş {{id}} başkasında' } } },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe('Sipariş 7 başkasında');
+    await textClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
+    texts.$testReset();
+  });
+
+  it('[1.5.2] a source that is not live is loaded only on demand', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const source = textClient.source(['company.p.web']);
+    expect('watch' in source).toBe(false);
+    const stop = textClient.onChange(() => {
+      throw new Error('never');
+    });
+    stop();
+    await textClient.applyCatalogs({ catalogs: { 'company.p.TaskStatus': {} } });
   });
 });

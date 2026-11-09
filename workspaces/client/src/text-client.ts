@@ -48,6 +48,25 @@ export interface TextClientOptions {
   readonly variations?: () => TextVariations;
 }
 
+/** Options of `textClient.source`. */
+export interface TextSourceOptions {
+  /**
+   * Loads the texts again when a catalog of the bundles, or a bundle, changes (heard through a
+   * broker or a webhook), so new error texts and labels show without a restart; off by default.
+   */
+  readonly isLive?: boolean;
+}
+
+/** The parts of an entity's texts by their catalog suffix, as the `txt` rule names them. */
+const ENTITY_PARTS: Readonly<Record<string, string>> = {
+  meta: 'meta',
+  properties: 'property',
+  actions: 'actions',
+};
+
+/** Texts of one language by root, a part below it, then key. */
+type Entries = Record<string, Record<string, string | Record<string, string>>>;
+
 /**
  * The texts of a service, read from a text server (`@leyyo/i18n-server`) through cache-aside: the
  * local cache, the shared one when given (`@leyyo/i18n-cache`), then the server through the
@@ -116,16 +135,19 @@ export interface TextClient {
     variations?: readonly TextVariation[],
   ): Promise<void>;
   /**
-   * The bundles as a text source of `@leyyo/common-i18n` (`texts.useRemote(...)`), without
-   * variations. To load them again on a change:
-   * `textClient.onChange((names) => texts.loadRemote())`.
+   * The bundles as a text source of `@leyyo/common-i18n`, without variations:
+   * `texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))`. A
+   * catalog becomes the root the leyyo `txt` rule gives it, so `errorTexts` and `texts.find` see
+   * it: `{project}#errors` the root `{project}.error` (a text per error class), an entity's
+   * `#meta`, `#properties` and `#actions` the entity's root under `meta`, `property` and
+   * `actions`; any other catalog (an enum, a project's own texts) its own name.
    */
-  source(bundles: readonly string[]): RemoteTextSource;
+  source(bundles: readonly string[], options?: TextSourceOptions): RemoteTextSource;
   /**
-   * Calls the listener after a change of catalogs or a bundle was applied, with their names. A
-   * listener that fails is logged.
+   * Calls the listener after a change of catalogs or a bundle was applied, with their names; a
+   * listener that fails is logged. Returns a function that removes it.
    */
-  onChange(listener: (names: readonly string[]) => Promise<void> | void): void;
+  onChange(listener: (names: readonly string[]) => Promise<void> | void): () => void;
   /** Applies catalogs that changed: kept as the read without variations, the rest cleared. */
   applyCatalogs(change: TextCatalogsChange): Promise<void>;
   /** Applies resources that changed, the same way. */
@@ -266,26 +288,48 @@ class TextClientImpl implements TextClient {
     await sender.send({ entity, key, values, ...(variations === undefined ? {} : { variations }) });
   }
 
-  source(bundles: readonly string[]): RemoteTextSource {
-    return {
-      name: `text server ${bundles.join(', ')}`,
-      load: async () => {
-        const docs = await this.catalogValues(await this._catalogsOf(bundles), {});
-        const byLanguage: Record<string, Record<string, Record<string, string>>> = {};
-        for (const [catalog, doc] of Object.entries(docs)) {
-          for (const [key, value] of Object.entries(doc)) {
-            for (const [language, text] of Object.entries(value)) {
-              ((byLanguage[language] ??= {})[catalog] ??= {})[key] = text;
+  source(bundles: readonly string[], options: TextSourceOptions = {}): RemoteTextSource {
+    const load = async (): Promise<Record<string, Entries>> => {
+      const docs = await this.catalogValues(await this._catalogsOf(bundles), {});
+      const byLanguage: Record<string, Entries> = {};
+      for (const [catalog, doc] of Object.entries(docs)) {
+        const [root, part] = this._rootOf(catalog);
+        for (const [key, value] of Object.entries(doc)) {
+          for (const [language, text] of Object.entries(value)) {
+            const entries = ((byLanguage[language] ??= {})[root] ??= {});
+            if (part === undefined) {
+              entries[key] = text;
+            } else {
+              const group = entries[part];
+              (typeof group === 'object' ? group : (entries[part] = {}))[key] = text;
             }
           }
         }
-        return byLanguage;
-      },
+      }
+      return byLanguage;
+    };
+    const name = `text server ${bundles.join(', ')}`;
+    if (options.isLive !== true) {
+      return { name, load };
+    }
+    return {
+      name,
+      load,
+      watch: (changed) =>
+        this.onChange(async (names) => {
+          const own = await this._catalogsOf(bundles);
+          if (names.some((n) => bundles.includes(n) || own.includes(n))) {
+            changed();
+          }
+        }),
     };
   }
 
-  onChange(listener: (names: readonly string[]) => Promise<void> | void): void {
+  onChange(listener: (names: readonly string[]) => Promise<void> | void): () => void {
     this._listeners.push(listener);
+    return () => {
+      this._listeners = this._listeners.filter((l) => l !== listener);
+    };
   }
 
   async applyCatalogs(change: TextCatalogsChange): Promise<void> {
@@ -454,6 +498,23 @@ class TextClientImpl implements TextClient {
       });
     }
     return textLanguages.resolve(requested, await this._languages.map);
+  }
+
+  /**
+   * The root of a catalog in the texts of `@leyyo/common-i18n` and the part below it: `X#errors`
+   * is `X.error`, `X#properties` is `X` under `property`, any other catalog its own name.
+   */
+  private _rootOf(catalog: string): readonly [string, string | undefined] {
+    const at = catalog.lastIndexOf('#');
+    if (at < 0) {
+      return [catalog, undefined];
+    }
+    const model = catalog.slice(0, at);
+    const suffix = catalog.slice(at + 1);
+    if (suffix === 'errors') {
+      return [`${model}.error`, undefined];
+    }
+    return [model, ENTITY_PARTS[suffix] ?? suffix];
   }
 
   /** Tells the listeners of a change; one that fails is logged. */

@@ -53,9 +53,9 @@ await textClient.resourcePlain('company.project.Product', ['3425678|03'], 'tr', 
   device: ['mobile'],
 });
 
-// The global texts of @leyyo/common-i18n, loaded again on a change.
-texts.useRemote(textClient.source(['company.project.web-ui']));
-textClient.onChange(() => texts.loadRemote());
+// The global texts of @leyyo/common-i18n (errorTexts, texts.find), loaded again on a change of
+// their catalogs when the source is live (off by default).
+texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }));
 ```
 
 - Every read goes through the local cache, then the shared one, then the server: 10 minutes for a
@@ -63,6 +63,11 @@ textClient.onChange(() => texts.loadRemote());
   of its key; plain reads have keys of their own, per language.
 - A change (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker or a webhook) is
   kept as the read without variations and clears the other variations and languages of it.
+- `source(...)` puts every catalog under the root the leyyo `txt` rule gives it:
+  `company.project#errors` is `company.project.error` (a text per error class, so `errorTexts`
+  writes errors with the text server's texts), an entity's `#meta`, `#properties` and `#actions`
+  are the entity's root under `meta`, `property` and `actions`; an enum or a project's own catalog
+  keeps its name.
 - In the `app` mode resources are never read; `sendResource` sends them through the sender.
 - `@leyyo/i18n-client/testing` gives `clientTextNotifier()`: the server's changes applied to the
   client of the same process, with no broker or webhook (with `memoryTextReader()` of

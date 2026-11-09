@@ -170,6 +170,15 @@ The server tells of every change; a service hears it by broker or by webhook:
 - A removed catalog or resource is sent as `{}`.
 - Resources go per entity, at most 100 per message.
 
+### 5.3.1 The texts of `@leyyo/common-i18n`
+
+`textClient.source(bundles, { isLive })` is a remote source of `@leyyo/common-i18n`: a catalog
+becomes the root of the leyyo `txt` rule (`{project}#errors` → `{project}.error`, an entity's
+`#meta` / `#properties` / `#actions` → the entity's root under `meta` / `property` / `actions`), so
+`errorTexts` and `texts.find` see the texts of the server over the files of the packages. A live
+source (off by default) asks common-i18n to load again when one of its catalogs or bundles
+changes (roadmap item [17] of leyyo/common-mono, done 2026-11-09).
+
 ### 5.4 Broker
 
 One topic per catalog, per entity and per bundle, so a service hears only what it listens to:

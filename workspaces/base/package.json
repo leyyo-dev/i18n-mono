@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "The text server of the Leyyo platform: text catalogs and resources, their contract and the remote text source of services",
   "keywords": [
     "leyyo",
@@ -53,10 +53,10 @@
   },
   "peerDependencies": {
     "@leyyo/common-http": "^4.1.127",
-    "@leyyo/core": "^4.1.130"
+    "@leyyo/core": "^4.1.133"
   },
   "devDependencies": {
     "@leyyo/common-http": "^4.1.127",
-    "@leyyo/core": "^4.1.130"
+    "@leyyo/core": "^4.1.133"
   }
 }
