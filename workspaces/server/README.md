@@ -51,6 +51,14 @@ textServer.useStore(
   }),
 );
 
+// The languages: written, read, the default and the aliases (docs/design.md, 6).
+textServer.useLanguages({
+  editable: ['en', 'tr', 'de', 'it', 'nl'],
+  publishable: ['en', 'tr', 'de', 'it'],
+  default: 'en',
+  aliases: { az: 'tr' },
+});
+
 // Opens the routes; importing the package opens none.
 textServerApi(); // read and write
 textServerApi({ write: false }); // only the reads, on a service that only serves texts
@@ -66,6 +74,9 @@ textServerApi({ write: false }); // only the reads, on a service that only serve
 - `textServer` does the same work in code (`putCatalog`, `bundles`, `catalogs`, `pick`...).
 - `textStores.memory()` keeps everything in the process: tests and a developer machine.
 
+- A write refuses a language that is unknown or not editable and fills the default from the first
+  filled language; a read never fails on its language: it becomes its alias or the default.
+  `GET /leyyo/texts/languages` gives the published languages, the default and the aliases.
 - `textServer.notify(notifier)` tells of every change: a catalog with every catalog that takes from
   it (`inherits`, `$ref`), resolved without variations; a removed one as `{}`. The notifiers are
   `brokerTextNotifier` of `@leyyo/i18n-broker/server` and `webhookTextNotifier` of

@@ -1,5 +1,5 @@
 import { HttpClient, httpClients } from '@leyyo/http';
-import type { TextDoc, TextPlain } from '@leyyo/i18n';
+import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
 import type { TextQuery, TextReader } from '@leyyo/i18n-client';
 import { textHttpAuth, type TextHttpOptions } from './text-http-auth.ts';
 
@@ -12,6 +12,13 @@ class HttpTextReader implements TextReader {
   constructor(ref: HttpClient | string, options: TextHttpOptions) {
     this._ref = ref;
     this._options = options;
+  }
+
+  async languages(): Promise<TextLanguageMap> {
+    const answer = await this._http().get<TextLanguageMap>('/leyyo/texts/languages', {
+      headers: await textHttpAuth.resolve(this._options.headers),
+    });
+    return answer.body;
   }
 
   bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {

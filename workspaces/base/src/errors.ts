@@ -23,3 +23,21 @@ export class TextCycleError extends UnprocessableContentError {}
   fqn: 'leyyo.i18n.TextNotFoundError',
 })
 export class TextNotFoundError extends NotFoundError {}
+
+/**
+ * A text written in a language that is not a code of ISO 639-1 (`foobar`); `path` names the
+ * field. Regions and scripts (`pt-BR`) are not taken yet.
+ */
+@ErrorDef({
+  message: 'The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}',
+  fqn: 'leyyo.i18n.UnknownLanguageError',
+})
+export class UnknownLanguageError extends UnprocessableContentError {}
+
+/** A text written in a known language the text server does not take (`editable` of its languages). */
+@ErrorDef({
+  message:
+    'The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable',
+  fqn: 'leyyo.i18n.LanguageNotEditableError',
+})
+export class LanguageNotEditableError extends UnprocessableContentError {}

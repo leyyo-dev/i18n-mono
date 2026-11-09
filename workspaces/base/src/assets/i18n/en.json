@@ -14,6 +14,8 @@
   "leyyo.i18n.error": {
     "InvalidTextError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
     "TextCycleError": "Text catalogs take from each other in a circle: {{chain}}",
-    "TextNotFoundError": "The text {{kind}} {{name}} does not exist"
+    "TextNotFoundError": "The text {{kind}} {{name}} does not exist",
+    "UnknownLanguageError": "The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}",
+    "LanguageNotEditableError": "The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable"
   }
 }

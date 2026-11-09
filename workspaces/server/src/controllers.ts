@@ -5,6 +5,7 @@ import {
   TextCatalogApi,
   textCheck,
   TextReadApi,
+  textLanguages,
   textResolver,
   TextResourceApi,
   type BundlePath,
@@ -23,6 +24,7 @@ import {
   type TextBundle,
   type TextCatalog,
   type TextDoc,
+  type TextLanguageMap,
   type TextPlain,
   type TextResource,
   type TextResourceDoc,
@@ -40,20 +42,33 @@ const given = <K extends string, V>(key: K, value: V | undefined): Partial<Recor
 const variationsOf = (ctx: HandlerContext | undefined): TextVariations =>
   textCheck.variations(ctx?.find(HTTP_REQUEST)?.query ?? {});
 
-/** Every text of the docs in a language. */
+/** The language a read gets: published, its alias or the default; never an error. */
+const languageOf = (requested: string): string =>
+  textLanguages.resolve(requested, textServer.languages);
+
+/** Every text of the docs in a language, else the default. */
 const plainOf = (
   docs: Readonly<Record<string, TextDoc>>,
-  language: string,
-): Record<string, TextPlain> =>
-  Object.fromEntries(
-    Object.entries(docs).map(([name, doc]) => [name, textResolver.plain(doc, language)]),
+  requested: string,
+): Record<string, TextPlain> => {
+  const language = languageOf(requested);
+  return Object.fromEntries(
+    Object.entries(docs).map(([name, doc]) => [
+      name,
+      textResolver.plain(doc, language, textServer.languages.default),
+    ]),
   );
+};
 
 /** The routes that read texts; their FQNs are in Leyyo's scope, served under /leyyo/. */
 const makeRead = (): AnyClass => {
   @Fqn('leyyo.i18n.server.TextReadController')
   @Controller()
   class TextReadController extends TextReadApi {
+    override languages(): Promise<TextLanguageMap> {
+      return Promise.resolve(textLanguages.map(textServer.languages));
+    }
+
     override bundleDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
       return textServer.bundles(input.names, variationsOf(ctx));
     }
@@ -126,7 +141,11 @@ const makeRead = (): AnyClass => {
       return HttpList.of(
         page.items.map((r) => ({
           key: r.key,
-          texts: textResolver.plain(r.values, input.language),
+          texts: textResolver.plain(
+            r.values,
+            languageOf(input.language),
+            textServer.languages.default,
+          ),
         })),
         { limit: input.limit, offset: input.offset, total: page.total },
       );

@@ -209,8 +209,34 @@ headers (an API key in `Api-Key`, a signature) from the `headers` option of a ch
 `Content-Type`, `Content-Length` and `Host`; they are refused elsewhere. A webhook reaches one pod:
 with several pods the client needs a shared cache or a broker.
 
-## 6. Open
+## 6. Languages
 
-- Language mapping (roadmap item [18] of leyyo/common-mono).
+Decided 2026-11-09 (roadmap item [18] of leyyo/common-mono). A language is a code of ISO 639-1
+(`LanguageCode` of `@leyyo/core`, 183 codes); regions and scripts (`pt-BR`, `zh-Hant`) come in a
+later phase. The application sets them at start: `textServer.useLanguages(settings)`.
+
+| Setting       | Rule                                                | Where it acts                                  |
+| ------------- | --------------------------------------------------- | ---------------------------------------------- |
+| `editable`    | codes of ISO 639-1                                  | writes: a text in another language is refused  |
+| `publishable` | a part of `editable`                                | reads: texts come only in these languages      |
+| `default`     | one of `publishable`                                | a read whose language is not published gets it |
+| `aliases`     | key not publishable, value publishable (`az: 'tr'`) | a read of the key gets the value               |
+
+- Settings that break these rules stop the start (`leyyo.i18n.languages.*`). Without settings
+  every code is taken and English is the default.
+- A write refuses an unknown language (`UnknownLanguageError`) and a known one that is not
+  editable (`LanguageNotEditableError`), both 422, in values and variations alike.
+- The default always has a text: a write without it takes the first filled language, in the
+  order of `editable`. So a read missing a language falls back to the default.
+- A read never fails on its language (path, query or header): a published one is itself (`tr-TR`
+  is `tr`), else its alias, else the default.
+- A language taken out of `publishable` keeps its texts; reads stop giving them.
+- `GET /leyyo/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
+  language with it before a plain read, so `az` and `tr` share their cache.
+
+## 7. Open
+
+- Regions and scripts (`pt-BR`, `zh-Hant`) in the language codes: postponed by the user on
+  2026-11-09.
 - Filtering on the broker (routing keys, subjects, filter policies) instead of the client, once
   broker-mono has it.

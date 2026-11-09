@@ -1,10 +1,12 @@
 import { BaseError, DeveloperError, logger, testResets } from '@leyyo/core';
 import type { RemoteTextSource } from '@leyyo/common-i18n';
 import {
+  textLanguages,
   TextSourceModeItems,
   type TextBundleChange,
   type TextCatalogsChange,
   type TextDoc,
+  type TextLanguageMap,
   type TextPlain,
   type TextResourcesChange,
   type TextSourceMode,
@@ -19,6 +21,9 @@ const log = logger.named('leyyo.i18n.TextClient');
 
 /** Query keys the text server keeps for itself; a variation never has one. */
 const RESERVED = new Set(['language', 'lang', 'names', 'limit', 'offset']);
+
+/** How long the server's languages are kept. */
+const LANGUAGES_TTL_MS = 600_000;
 
 /** Options of `textClient.configure`. */
 export interface TextClientOptions {
@@ -47,7 +52,8 @@ export interface TextClientOptions {
  * The texts of a service, read from a text server (`@leyyo/i18n-server`) through cache-aside: the
  * local cache, the shared one when given (`@leyyo/i18n-cache`), then the server through the
  * reader. Without a language a text comes in
- * every language (`TextDoc`), with one as a plain text. A name the server does not have is left
+ * every published language (`TextDoc`), with one as a plain text: the language is resolved as the
+ * server resolves it (an unpublished one becomes its alias or the default, never an error). A name the server does not have is left
  * out of the answer. Changes come from a broker (`@leyyo/i18n-broker`) or a webhook
  * (`@leyyo/i18n-webhook`), which call the `apply*` methods.
  */
@@ -138,6 +144,8 @@ const keyOf = (...parts: readonly string[]): string => JSON.stringify(parts);
 class TextClientImpl implements TextClient {
   private _options: TextClientOptions | undefined;
   private _cache: TextCache | undefined;
+  private _languages:
+    { readonly map: Promise<TextLanguageMap>; readonly until: number } | undefined;
   private _listeners: ((names: readonly string[]) => Promise<void> | void)[] = [];
 
   get mode(): TextSourceMode | undefined {
@@ -158,6 +166,7 @@ class TextClientImpl implements TextClient {
     }
     this._options = options;
     this._cache = undefined;
+    this._languages = undefined;
   }
 
   async bundleValues(
@@ -193,13 +202,14 @@ class TextClientImpl implements TextClient {
     variations?: TextVariations,
   ): Promise<Record<string, TextPlain>> {
     const vary = this._variations(variations);
+    const resolved = await this._language(language);
     return this._read(
       catalogs,
       (name) => ({
-        key: keyOf('plain', language, name, vary.key),
+        key: keyOf('plain', resolved, name, vary.key),
         subject: keyOf('catalog', name),
       }),
-      (names) => this._setup().reader.catalogTexts(names, language, vary.query),
+      (names) => this._setup().reader.catalogTexts(names, resolved, vary.query),
     );
   }
 
@@ -228,13 +238,14 @@ class TextClientImpl implements TextClient {
   ): Promise<Record<string, TextPlain>> {
     this._mode('server', 'resourcePlain');
     const vary = this._variations(variations);
+    const resolved = await this._language(language);
     return this._read(
       keys,
       (key) => ({
-        key: keyOf('resource-plain', language, entity, key, vary.key),
+        key: keyOf('resource-plain', resolved, entity, key, vary.key),
         subject: keyOf('resource', entity, key),
       }),
-      (picked) => this._setup().reader.resourceTexts(entity, picked, language, vary.query),
+      (picked) => this._setup().reader.resourceTexts(entity, picked, resolved, vary.query),
     );
   }
 
@@ -326,6 +337,7 @@ class TextClientImpl implements TextClient {
     this._cache?.forget();
     this._options = undefined;
     this._cache = undefined;
+    this._languages = undefined;
     this._listeners = [];
   }
 
@@ -425,6 +437,23 @@ class TextClientImpl implements TextClient {
       }
     }
     return { query, key: Object.keys(query).length === 0 ? '' : JSON.stringify(query) };
+  }
+
+  /**
+   * The language a plain read gets, as the server resolves it (published, its alias, else the
+   * default), so `az` and `tr` share their cache. The server's languages are read once and again
+   * after 10 minutes; a failed read is not kept.
+   */
+  private async _language(requested: string): Promise<string> {
+    const now = Date.now();
+    if (this._languages === undefined || this._languages.until <= now) {
+      const map = this._setup().reader.languages();
+      this._languages = { map, until: now + LANGUAGES_TTL_MS };
+      map.catch(() => {
+        this._languages = undefined;
+      });
+    }
+    return textLanguages.resolve(requested, await this._languages.map);
   }
 
   /** Tells the listeners of a change; one that fails is logged. */

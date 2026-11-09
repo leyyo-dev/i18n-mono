@@ -195,18 +195,18 @@ describe('[1.2] the document store', () => {
         values: { n: { tr: 'Q' } },
       });
       expect(await textServer.catalogs(['company.a'], {})).toEqual({
-        'company.a': { x: { tr: 'X' } },
+        'company.a': { x: { tr: 'X', en: 'X' } },
       });
       const page = await textServer.resources('company.P', {}, 10, 0);
       expect(page).toEqual({
         items: [
-          { key: '1|01', values: { n: { tr: 'A' } } },
-          { key: '2|01', values: { n: { tr: 'B' } } },
+          { key: '1|01', values: { n: { tr: 'A', en: 'A' } } },
+          { key: '2|01', values: { n: { tr: 'B', en: 'B' } } },
         ],
         total: 2,
       });
       expect(await textServer.pick('company.P', ['2|01', 'x'], {})).toEqual({
-        '2|01': { n: { tr: 'B' } },
+        '2|01': { n: { tr: 'B', en: 'B' } },
       });
       await textServer.removeResource('company.P', '2|01');
       await expect(textServer.removeResource('company.P', '2|01')).rejects.toThrow();
@@ -297,7 +297,7 @@ describe('[1.4] the memory channels', () => {
     });
     await textServer.putCatalog({ name: 'company.a', type: 'catalog', values: { x: { tr: 'Y' } } });
     expect(await textClient.catalogValues(['company.a'], {})).toEqual({
-      'company.a': { x: { tr: 'Y' } },
+      'company.a': { x: { tr: 'Y', en: 'Y' } },
     });
     await textClient.sendResource('company.P', '1', { n: { tr: 'A' } });
     textClient.configure({ mode: 'server', reader: memoryTextReader() });
@@ -305,6 +305,81 @@ describe('[1.4] the memory channels', () => {
       '1': { n: 'A' },
     });
     textClient.$testReset();
+    textServer.$testReset();
+  });
+});
+
+describe('[1.5] languages', () => {
+  it('[1.5.1] settings that break their rules are refused', async () => {
+    const { DeveloperError } = await import('@leyyo/core');
+    const base = {
+      editable: ['en', 'tr', 'de', 'it', 'nl'],
+      publishable: ['en', 'tr', 'de', 'it'],
+    } as const;
+    for (const settings of [
+      { ...base, editable: ['en', 'foobar'], default: 'en' },
+      { ...base, publishable: ['en', 'fr'], default: 'en' },
+      { ...base, default: 'nl' },
+      { ...base, default: 'en', aliases: { tr: 'en' } },
+      { ...base, default: 'en', aliases: { nu: 'nl' } },
+    ]) {
+      expect(() => {
+        textServer.useLanguages(settings as never);
+      }).toThrow(DeveloperError);
+    }
+    textServer.$testReset();
+  });
+
+  it('[1.5.2] a write fills the default and refuses unknown and not editable languages', async () => {
+    const { LanguageNotEditableError, UnknownLanguageError } = await import('@leyyo/i18n');
+    textServer.$testReset();
+    textServer.useLanguages({
+      editable: ['en', 'tr', 'de', 'it', 'nl'],
+      publishable: ['en', 'tr', 'de', 'it'],
+      default: 'en',
+      aliases: { az: 'tr' },
+    });
+    const catalog = await textServer.putCatalog({
+      name: 'company.a',
+      type: 'catalog',
+      values: { x: { nl: 'X-nl', tr: 'X-tr' }, y: { en: 'Y' } },
+    });
+    expect(catalog.values['x']).toEqual({ nl: 'X-nl', tr: 'X-tr', en: 'X-tr' });
+    await expect(
+      textServer.putCatalog({ name: 'company.b', type: 'catalog', values: { x: { xx: 'X' } } }),
+    ).rejects.toBeInstanceOf(UnknownLanguageError);
+    await expect(
+      textServer.putResource({ entity: 'company.P', key: '1', values: { n: { fr: 'A' } } }),
+    ).rejects.toBeInstanceOf(LanguageNotEditableError);
+    await expect(
+      textServer.putCatalog({
+        name: 'company.c',
+        type: 'catalog',
+        values: { x: { en: 'X' } },
+        variations: [{ criteria: { tenant: ['a'] }, values: { x: { fr: 'F' } } }],
+      }),
+    ).rejects.toBeInstanceOf(LanguageNotEditableError);
+  });
+
+  it('[1.5.3] a read gives the published languages; a wrong language is the alias or the default', async () => {
+    expect(await textServer.catalogs(['company.a'], {})).toEqual({
+      'company.a': { x: { tr: 'X-tr', en: 'X-tr' }, y: { en: 'Y' } },
+    });
+    for (const [language, expected] of [
+      ['az', { x: 'X-tr', y: 'Y' }],
+      ['tr-TR', { x: 'X-tr', y: 'Y' }],
+      ['nl', { x: 'X-tr', y: 'Y' }],
+      ['foobar', { x: 'X-tr', y: 'Y' }],
+    ] as const) {
+      const answer = await get(`/leyyo/texts/${language}/catalogs?names=company.a`);
+      expect(answer.status).toBe(200);
+      expect((answer.body as Record<string, unknown>)['company.a']).toEqual(expected);
+    }
+    expect((await get('/leyyo/texts/languages')).body).toEqual({
+      publishable: ['en', 'tr', 'de', 'it'],
+      default: 'en',
+      aliases: { az: 'tr' },
+    });
     textServer.$testReset();
   });
 });

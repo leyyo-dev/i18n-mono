@@ -1,10 +1,11 @@
+import type { LanguageCode } from '@leyyo/core';
 import type { TextCatalogType } from './text-catalog-type.ts';
 
-/** A language code: `tr`, `en`, `tr-TR`. */
-export type LanguageCode = string;
-
-/** A text in every language it has: `{ tr: 'Görev no', en: 'Task no' }`. */
-export type TextValue = Readonly<Record<LanguageCode, string>>;
+/**
+ * A text in every language it has: `{ tr: 'Görev no', en: 'Task no' }`; the keys are codes of
+ * ISO 639-1 (`LanguageCode` of `@leyyo/core`).
+ */
+export type TextValue = Readonly<Record<string, string>>;
 
 /** A text taken from another catalog, under another key: `{ $ref: 'company.global-ids', key: 'uuid' }`. */
 export interface TextRef {
@@ -18,7 +19,7 @@ export interface TextRef {
  */
 export interface TextVariation {
   readonly criteria: Readonly<Record<string, readonly string[]>>;
-  readonly values: Readonly<Record<string, Readonly<Partial<Record<LanguageCode, string>>>>>;
+  readonly values: Readonly<Record<string, Readonly<Partial<Record<string, string>>>>>;
 }
 
 /**
@@ -122,4 +123,24 @@ export interface TextNotifier {
   catalogsChanged(change: TextCatalogsChange): Promise<void>;
   resourcesChanged(change: TextResourcesChange): Promise<void>;
   bundleChanged(change: TextBundleChange): Promise<void>;
+}
+
+/**
+ * The languages of a text server (decided 2026-11-09): `editable` are written, `publishable` (a
+ * part of them) are read, `default` (one of those) is what a read gets when its language is not
+ * published, and every text has it. `aliases` read a language as another: `{ az: 'tr' }`, the key
+ * not published, the value published.
+ */
+export interface TextLanguages {
+  readonly editable: readonly LanguageCode[];
+  readonly publishable: readonly LanguageCode[];
+  readonly default: LanguageCode;
+  readonly aliases?: Readonly<Partial<Record<LanguageCode, LanguageCode>>>;
+}
+
+/** What a client needs to resolve a language as the server does. */
+export interface TextLanguageMap {
+  readonly publishable: readonly LanguageCode[];
+  readonly default: LanguageCode;
+  readonly aliases: Readonly<Partial<Record<LanguageCode, LanguageCode>>>;
 }

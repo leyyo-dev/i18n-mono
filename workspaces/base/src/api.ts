@@ -19,6 +19,7 @@ import type {
   TextCatalog,
   TextCatalogsChange,
   TextDoc,
+  TextLanguageMap,
   TextPlain,
   TextResource,
   TextResourceDoc,
@@ -60,12 +61,20 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
 /**
  * Reads texts resolved for the variations of the read: every query key but the reserved
  * `language`, `lang`, `names`, `limit`, `offset`, with all its values. Without a language in the
- * path a text comes in every language (`TextDoc`), with one as a plain text (`TextPlain`). A name
- * or key that does not exist is left out of the answer. A service reads it through
+ * path a text comes in every published language (`TextDoc`), with one as a plain text
+ * (`TextPlain`): a language that is not published is read as its alias or the default, never an
+ * error, and a text missing in it falls back to the default. A name or key that does not exist is
+ * left out of the answer. A service reads it through
  * `@leyyo/i18n-http`; a text server serves it with `@leyyo/i18n-server`.
  */
 @HttpApi('/leyyo/texts')
 export class TextReadApi {
+  /** The published languages, the default and the aliases, to resolve a language as the server does. */
+  @Get('/languages')
+  languages(): Promise<TextLanguageMap> {
+    return contract();
+  }
+
   /** The catalogs of the bundles, flattened: a catalog in two of them comes once. */
   @Get('/bundles')
   @Input(NamesQuery)

@@ -21,6 +21,8 @@ const until = async (check: () => boolean): Promise<void> => {
 };
 
 const reader: TextReader = {
+  languages: () =>
+    Promise.resolve({ publishable: ['tr', 'en'] as const, default: 'en' as const, aliases: {} }),
   bundles: (names) =>
     Promise.resolve(
       names.includes('company.p.web')

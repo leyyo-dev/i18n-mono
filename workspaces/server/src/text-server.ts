@@ -1,12 +1,16 @@
 import { BaseError, logger, testResets } from '@leyyo/core';
 import {
   textCheck,
+  textLanguages,
   TextNotFoundError,
   textResolver,
   type TextBundle,
   type TextCatalog,
   type TextDoc,
+  type TextLanguages,
   type TextNotifier,
+  type TextValue,
+  type TextVariation,
   type TextResource,
   type TextResourceDoc,
   type TextVariations,
@@ -28,6 +32,13 @@ export interface TextServer {
   readonly store: TextStore;
   /** Keeps everything in this store from now on. */
   useStore(store: TextStore): void;
+  /** The languages in use; every code of ISO 639-1, English by default, until `useLanguages`. */
+  readonly languages: TextLanguages;
+  /**
+   * Sets the languages: written ones, read ones, the default and the aliases.
+   * @throws {DeveloperError} `leyyo.i18n.languages.*` for settings that break their rules.
+   */
+  useLanguages(settings: TextLanguages): void;
   /**
    * Tells this notifier of every change from now on (a broker, a webhook). A notifier that fails is
    * logged; the change stays.
@@ -57,8 +68,11 @@ export interface TextServer {
   ): Promise<TextPage<TextResourceDoc>>;
   /**
    * Checks and keeps a catalog, a bundle or a resource, then tells the notifiers; `by` names who
-   * wrote it, for the log.
+   * wrote it, for the log. A text without the default language gets it from its first filled
+   * language (in the order of `editable`).
    * @throws {InvalidTextError} when it breaks the model.
+   * @throws {UnknownLanguageError} for a language that is not a code of ISO 639-1.
+   * @throws {LanguageNotEditableError} for a language that is not editable.
    */
   putCatalog(value: unknown, by?: string): Promise<TextCatalog>;
   putBundle(value: unknown, by?: string): Promise<TextBundle>;
@@ -84,6 +98,15 @@ export interface TextServer {
 class TextServerImpl implements TextServer {
   private _store: TextStore = textStores.memory();
   private _notifiers: TextNotifier[] = [];
+  private _languages: TextLanguages = textLanguages.open;
+
+  get languages(): TextLanguages {
+    return this._languages;
+  }
+
+  useLanguages(settings: TextLanguages): void {
+    this._languages = textLanguages.check(settings);
+  }
 
   get store(): TextStore {
     return this._store;
@@ -117,7 +140,10 @@ class TextServerImpl implements TextServer {
     const out: Record<string, TextDoc> = {};
     for (const name of new Set(names)) {
       if ((await load(name)) !== undefined) {
-        out[name] = await textResolver.catalog(name, variations, load);
+        out[name] = textLanguages.publish(
+          await textResolver.catalog(name, variations, load),
+          this._languages,
+        );
       }
     }
     return out;
@@ -132,7 +158,10 @@ class TextServerImpl implements TextServer {
     const out: Record<string, TextDoc> = {};
     for (const resource of found) {
       if (resource !== undefined) {
-        out[resource.key] = textResolver.resource(resource, variations);
+        out[resource.key] = textLanguages.publish(
+          textResolver.resource(resource, variations),
+          this._languages,
+        );
       }
     }
     return out;
@@ -146,13 +175,26 @@ class TextServerImpl implements TextServer {
   ): Promise<TextPage<TextResourceDoc>> {
     const page = await this._store.listResources(entity, limit, offset);
     return {
-      items: page.items.map((r) => ({ key: r.key, values: textResolver.resource(r, variations) })),
+      items: page.items.map((r) => ({
+        key: r.key,
+        values: textLanguages.publish(textResolver.resource(r, variations), this._languages),
+      })),
       total: page.total,
     };
   }
 
   async putCatalog(value: unknown, by?: string): Promise<TextCatalog> {
-    const catalog = textCheck.catalog(value);
+    const checked = textCheck.catalog(value);
+    const subject = { kind: 'catalog', name: checked.name } as const;
+    const values: Record<string, TextCatalog['values'][string]> = {};
+    for (const [key, text] of Object.entries(checked.values)) {
+      values[key] =
+        '$ref' in text
+          ? text
+          : textLanguages.write(text, this._languages, subject, `values.${key}`);
+    }
+    this._variations(checked.variations, subject);
+    const catalog: TextCatalog = { ...checked, values };
     await this._store.putCatalog(catalog);
     log.info('text catalog written', { name: catalog.name, by });
     await this._catalogChanged(catalog.name);
@@ -170,11 +212,22 @@ class TextServerImpl implements TextServer {
   }
 
   async putResource(value: unknown, by?: string): Promise<TextResource> {
-    const resource = textCheck.resource(value);
+    const checked = textCheck.resource(value);
+    const subject = { kind: 'resource', name: `${checked.entity} ${checked.key}` } as const;
+    const values: Record<string, TextValue> = {};
+    for (const [key, text] of Object.entries(checked.values)) {
+      values[key] = textLanguages.write(text, this._languages, subject, `values.${key}`);
+    }
+    this._variations(checked.variations, subject);
+    const resource: TextResource = { ...checked, values };
     await this._store.putResource(resource);
     log.info('text resource written', { entity: resource.entity, by });
-    const values = { [resource.key]: textResolver.resource(resource, {}) };
-    await this._tell('resource', (n) => n.resourcesChanged({ entity: resource.entity, values }));
+    const changed = {
+      [resource.key]: textLanguages.publish(textResolver.resource(resource, {}), this._languages),
+    };
+    await this._tell('resource', (n) =>
+      n.resourcesChanged({ entity: resource.entity, values: changed }),
+    );
     return resource;
   }
 
@@ -211,6 +264,24 @@ class TextServerImpl implements TextServer {
   $testReset(): void {
     this._store = textStores.memory();
     this._notifiers = [];
+    this._languages = textLanguages.open;
+  }
+
+  /** Checks the languages of the variations; nothing is filled in them. */
+  private _variations(
+    variations: readonly TextVariation[] | undefined,
+    subject: { readonly kind: 'catalog' | 'resource'; readonly name: string },
+  ): void {
+    (variations ?? []).forEach((variation, index) => {
+      for (const [key, text] of Object.entries(variation.values)) {
+        textLanguages.checkVariation(
+          text,
+          this._languages,
+          subject,
+          `variations[${String(index)}].values.${key}`,
+        );
+      }
+    });
   }
 
   /**
@@ -252,7 +323,10 @@ class TextServerImpl implements TextServer {
         catalogs[changedName] =
           (await load(changedName)) === undefined
             ? {}
-            : await textResolver.catalog(changedName, {}, load);
+            : textLanguages.publish(
+                await textResolver.catalog(changedName, {}, load),
+                this._languages,
+              );
       } catch (e) {
         log.warn('a changed text catalog cannot be resolved; sent as empty', BaseError.cast(e), {
           name: changedName,

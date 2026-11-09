@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DeveloperError } from '@leyyo/core';
-import type { TextDoc, TextPlain } from '@leyyo/i18n';
+import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
 import { textClient, type TextQuery, type TextReader } from '@leyyo/i18n-client';
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
 class FakeReader implements TextReader {
   calls: string[] = [];
+
+  languages(): Promise<TextLanguageMap> {
+    this.calls.push('languages');
+    return Promise.resolve({ publishable: ['tr', 'en'], default: 'en', aliases: { az: 'tr' } });
+  }
   readonly catalogsOf: Record<string, Record<string, TextDoc>> = {
     'company.p.web': {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
@@ -99,7 +104,7 @@ describe('[1.1] reads', () => {
     expect(acme).toEqual({ 'company.p.Task#properties': { code: 'İş no' } });
     expect(plain).toEqual({ 'company.p.Task#properties': { code: 'Görev no' } });
     await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
-    expect(reader.calls.length).toBe(2);
+    expect(reader.calls.filter((c) => c !== 'languages').length).toBe(2);
   });
 
   it('[1.1.3] concurrent reads of one key go to the server once', async () => {
@@ -192,5 +197,19 @@ describe('[1.3] modes and setup', () => {
     expect(() => {
       textClient.configure({ mode: 'none' as 'app', reader: new FakeReader() });
     }).toThrow(DeveloperError);
+  });
+});
+
+describe('[1.4] languages', () => {
+  it('[1.4.1] a plain read takes the language as the server does; aliases share the cache', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const tr = await textClient.catalogPlain(['company.p.TaskStatus'], 'tr', {});
+    const az = await textClient.catalogPlain(['company.p.TaskStatus'], 'az-AZ', {});
+    const unknown = await textClient.catalogPlain(['company.p.TaskStatus'], 'foobar', {});
+    expect(az).toEqual(tr);
+    expect(unknown).toEqual({ 'company.p.TaskStatus': { todo: 'Todo' } });
+    expect(reader.calls.filter((c) => c === 'languages').length).toBe(1);
+    expect(reader.calls.filter((c) => c.startsWith('catalogs')).length).toBe(2);
   });
 });

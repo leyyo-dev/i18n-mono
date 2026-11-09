@@ -1,6 +1,5 @@
 import { TextCycleError, TextNotFoundError } from './errors.ts';
 import type {
-  LanguageCode,
   TextCatalog,
   TextDoc,
   TextPlain,
@@ -13,7 +12,7 @@ import type {
 export type TextCatalogLoader = (name: string) => Promise<TextCatalog | undefined>;
 
 /** Texts by key, each in its languages, while a catalog is resolved. */
-type TextMaps = Map<string, Record<LanguageCode, string>>;
+type TextMaps = Map<string, Record<string, string>>;
 
 /**
  * Resolves catalogs and resources for the variations of a read: the keys of `inherits` in order,
@@ -30,10 +29,10 @@ export interface TextResolver {
   /** The texts of a resource in every language: `{ field: { tr, en } }`. */
   resource(resource: TextResource, variations: TextVariations): TextDoc;
   /**
-   * One text per key in a language, else its base language (`tr-TR` → `tr`); a key without
-   * either is left out.
+   * One text per key in a language, else its base language (`tr-TR` → `tr`), else the fallback
+   * (the default language of the server); a key without any of them is left out.
    */
-  plain(doc: TextDoc, language: LanguageCode): TextPlain;
+  plain(doc: TextDoc, language: string, fallback?: string): TextPlain;
   /**
    * Whether a variation applies to a read: every dimension it names is given, with a value in its
    * list.
@@ -58,11 +57,12 @@ class TextResolverImpl implements TextResolver {
     return Object.fromEntries(maps);
   }
 
-  plain(doc: TextDoc, language: LanguageCode): TextPlain {
+  plain(doc: TextDoc, language: string, fallback?: string): TextPlain {
     const base = language.split('-')[0] ?? language;
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(doc)) {
-      const text = value[language] ?? value[base];
+      const text =
+        value[language] ?? value[base] ?? (fallback === undefined ? undefined : value[fallback]);
       if (text !== undefined) {
         out[key] = text;
       }
@@ -133,7 +133,7 @@ class TextResolverImpl implements TextResolver {
         continue;
       }
       for (const [key, value] of Object.entries(variation.values)) {
-        const merged: Record<LanguageCode, string> = { ...(maps.get(key) ?? {}) };
+        const merged: Record<string, string> = { ...(maps.get(key) ?? {}) };
         for (const [language, text] of Object.entries(value)) {
           if (text !== undefined) {
             merged[language] = text;

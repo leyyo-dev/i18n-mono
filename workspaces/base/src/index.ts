@@ -24,19 +24,27 @@ export {
   TextReadApi,
   TextResourceApi,
 } from './api.ts';
-export { InvalidTextError, TextCycleError, TextNotFoundError } from './errors.ts';
+export {
+  InvalidTextError,
+  LanguageNotEditableError,
+  TextCycleError,
+  TextNotFoundError,
+  UnknownLanguageError,
+} from './errors.ts';
 export { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
 export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts';
 export { textCheck, type TextCheck } from './text-check.ts';
 export { textResolver, type TextCatalogLoader, type TextResolver } from './text-resolver.ts';
+export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
 export { textTopics, type TextTopics } from './text-topics.ts';
 export type {
-  LanguageCode,
   TextBundle,
   TextBundleChange,
   TextCatalog,
   TextCatalogsChange,
   TextDoc,
+  TextLanguageMap,
+  TextLanguages,
   TextNotifier,
   TextPlain,
   TextRef,

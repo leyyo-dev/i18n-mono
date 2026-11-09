@@ -9,6 +9,8 @@ const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefine
 
 /** A reader that counts its catalog reads. */
 const readerOf = (calls: string[]): TextReader => ({
+  languages: () =>
+    Promise.resolve({ publishable: ['tr', 'en'] as const, default: 'en' as const, aliases: {} }),
   bundles: () => Promise.resolve({}),
   catalogs: (names) => {
     calls.push(names.join(','));

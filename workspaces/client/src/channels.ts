@@ -1,4 +1,4 @@
-import type { TextDoc, TextPlain, TextResourcePut } from '@leyyo/i18n';
+import type { TextDoc, TextLanguageMap, TextPlain, TextResourcePut } from '@leyyo/i18n';
 
 /** The variations of a read as query values, sorted: `{ device: ['mobile', 'tablet'] }`. */
 export type TextQuery = Readonly<Record<string, readonly string[]>>;
@@ -8,6 +8,8 @@ export type TextQuery = Readonly<Record<string, readonly string[]>>;
  * the server does not have is left out of an answer.
  */
 export interface TextReader {
+  /** The published languages, the default and the aliases of the server. */
+  languages(): Promise<TextLanguageMap>;
   /** The catalogs of the bundles, flattened, in every language. */
   bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>>;
   /** The catalogs in every language. */
