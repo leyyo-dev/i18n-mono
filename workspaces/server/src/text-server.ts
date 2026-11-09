@@ -1,23 +1,27 @@
-import { logger, testResets } from '@leyyo/core';
+import { BaseError, logger, testResets } from '@leyyo/core';
 import {
   textCheck,
   TextNotFoundError,
   textResolver,
-  type ResolvedBundle,
-  type ResolvedResource,
-  type ResolvedTexts,
   type TextBundle,
   type TextCatalog,
-  type TextCriteria,
+  type TextDoc,
+  type TextNotifier,
   type TextResource,
+  type TextResourceDoc,
+  type TextVariations,
 } from '@leyyo/i18n';
 import { textStores, type TextPage, type TextStore } from './store.ts';
 
 const log = logger.named('leyyo.i18n.TextServer');
 
+/** The size of a page when the server walks all catalogs or bundles. */
+const WALK_PAGE = 500;
+
 /**
  * The work of a text server, which its routes call: keeping catalogs, bundles and resources
- * (checked first) and reading them resolved for a language and criteria.
+ * (checked first), reading them resolved for the variations of a read, and telling its notifiers
+ * of every change.
  */
 export interface TextServer {
   /** The store in use; the memory of the process until `useStore` is called. */
@@ -25,40 +29,35 @@ export interface TextServer {
   /** Keeps everything in this store from now on. */
   useStore(store: TextStore): void;
   /**
-   * The catalogs of a bundle, resolved.
-   * @throws {TextNotFoundError} for the bundle or one of its catalogs.
+   * Tells this notifier of every change from now on (a broker, a webhook). A notifier that fails is
+   * logged; the change stays.
+   */
+  notify(notifier: TextNotifier): void;
+  /**
+   * The catalogs of the bundles, resolved in every language and flattened; a missing bundle, or a
+   * missing catalog of one, is left out.
+   * @throws {TextNotFoundError} for a missing key of a `$ref`, or a catalog it inherits.
    * @throws {TextCycleError} when catalogs take from each other in a circle.
    */
-  bundle(name: string, language: string, criteria: TextCriteria): Promise<ResolvedBundle>;
-  /** One catalog, resolved; the errors of `bundle`. */
-  catalog(name: string, language: string, criteria: TextCriteria): Promise<ResolvedTexts>;
-  /**
-   * One resource, resolved.
-   * @throws {TextNotFoundError} when it does not exist.
-   */
-  resource(
-    entity: string,
-    key: string,
-    language: string,
-    criteria: TextCriteria,
-  ): Promise<ResolvedTexts>;
-  /** The resources of the keys that exist, resolved, by key. */
+  bundles(names: readonly string[], variations: TextVariations): Promise<Record<string, TextDoc>>;
+  /** The catalogs, resolved in every language; a missing one is left out. The errors of `bundles`. */
+  catalogs(names: readonly string[], variations: TextVariations): Promise<Record<string, TextDoc>>;
+  /** The resources of the keys that exist, resolved in every language, by key. */
   pick(
     entity: string,
     keys: readonly string[],
-    language: string,
-    criteria: TextCriteria,
-  ): Promise<Readonly<Record<string, ResolvedTexts>>>;
-  /** The resources of an entity, resolved, a page at a time. */
+    variations: TextVariations,
+  ): Promise<Record<string, TextDoc>>;
+  /** The resources of an entity, resolved in every language, a page at a time. */
   resources(
     entity: string,
-    language: string,
-    criteria: TextCriteria,
+    variations: TextVariations,
     limit: number,
     offset: number,
-  ): Promise<TextPage<ResolvedResource>>;
+  ): Promise<TextPage<TextResourceDoc>>;
   /**
-   * Checks and keeps a catalog, a bundle or a resource; `by` names who wrote it, for the log.
+   * Checks and keeps a catalog, a bundle or a resource, then tells the notifiers; `by` names who
+   * wrote it, for the log.
    * @throws {InvalidTextError} when it breaks the model.
    */
   putCatalog(value: unknown, by?: string): Promise<TextCatalog>;
@@ -72,18 +71,19 @@ export interface TextServer {
   getBundle(name: string): Promise<TextBundle>;
   getResource(entity: string, key: string): Promise<TextResource>;
   /**
-   * Removes one.
+   * Removes one, then tells the notifiers.
    * @throws {TextNotFoundError} when it does not exist.
    */
   removeCatalog(name: string, by?: string): Promise<void>;
   removeBundle(name: string, by?: string): Promise<void>;
   removeResource(entity: string, key: string, by?: string): Promise<void>;
-  /** Back to an empty memory store. Only for tests. */
+  /** Back to an empty memory store, without notifiers. Only for tests. */
   $testReset(): void;
 }
 
 class TextServerImpl implements TextServer {
   private _store: TextStore = textStores.memory();
+  private _notifiers: TextNotifier[] = [];
 
   get store(): TextStore {
     return this._store;
@@ -93,40 +93,46 @@ class TextServerImpl implements TextServer {
     this._store = store;
   }
 
-  async bundle(name: string, language: string, criteria: TextCriteria): Promise<ResolvedBundle> {
-    const bundle = await this.getBundle(name);
-    const load = this._loader();
-    const roots: Record<string, ResolvedTexts> = {};
-    for (const catalog of bundle.catalogs) {
-      roots[catalog] = await textResolver.catalog(catalog, language, criteria, load);
+  notify(notifier: TextNotifier): void {
+    this._notifiers.push(notifier);
+  }
+
+  async bundles(
+    names: readonly string[],
+    variations: TextVariations,
+  ): Promise<Record<string, TextDoc>> {
+    const catalogs = new Set<string>();
+    for (const name of new Set(names)) {
+      const bundle = await this._store.getBundle(name);
+      bundle?.catalogs.forEach((c) => catalogs.add(c));
     }
-    return { bundle: name, language, roots };
+    return this.catalogs([...catalogs], variations);
   }
 
-  catalog(name: string, language: string, criteria: TextCriteria): Promise<ResolvedTexts> {
-    return textResolver.catalog(name, language, criteria, this._loader());
-  }
-
-  async resource(
-    entity: string,
-    key: string,
-    language: string,
-    criteria: TextCriteria,
-  ): Promise<ResolvedTexts> {
-    return textResolver.resource(await this.getResource(entity, key), language, criteria);
+  async catalogs(
+    names: readonly string[],
+    variations: TextVariations,
+  ): Promise<Record<string, TextDoc>> {
+    const load = this._loader();
+    const out: Record<string, TextDoc> = {};
+    for (const name of new Set(names)) {
+      if ((await load(name)) !== undefined) {
+        out[name] = await textResolver.catalog(name, variations, load);
+      }
+    }
+    return out;
   }
 
   async pick(
     entity: string,
     keys: readonly string[],
-    language: string,
-    criteria: TextCriteria,
-  ): Promise<Readonly<Record<string, ResolvedTexts>>> {
+    variations: TextVariations,
+  ): Promise<Record<string, TextDoc>> {
     const found = await this._store.getResources(entity, [...new Set(keys)]);
-    const out: Record<string, ResolvedTexts> = {};
+    const out: Record<string, TextDoc> = {};
     for (const resource of found) {
       if (resource !== undefined) {
-        out[resource.key] = textResolver.resource(resource, language, criteria);
+        out[resource.key] = textResolver.resource(resource, variations);
       }
     }
     return out;
@@ -134,17 +140,13 @@ class TextServerImpl implements TextServer {
 
   async resources(
     entity: string,
-    language: string,
-    criteria: TextCriteria,
+    variations: TextVariations,
     limit: number,
     offset: number,
-  ): Promise<TextPage<ResolvedResource>> {
+  ): Promise<TextPage<TextResourceDoc>> {
     const page = await this._store.listResources(entity, limit, offset);
     return {
-      items: page.items.map((r) => ({
-        key: r.key,
-        texts: textResolver.resource(r, language, criteria),
-      })),
+      items: page.items.map((r) => ({ key: r.key, values: textResolver.resource(r, variations) })),
       total: page.total,
     };
   }
@@ -153,6 +155,7 @@ class TextServerImpl implements TextServer {
     const catalog = textCheck.catalog(value);
     await this._store.putCatalog(catalog);
     log.info('text catalog written', { name: catalog.name, by });
+    await this._catalogChanged(catalog.name);
     return catalog;
   }
 
@@ -160,6 +163,9 @@ class TextServerImpl implements TextServer {
     const bundle = textCheck.bundle(value);
     await this._store.putBundle(bundle);
     log.info('text bundle written', { name: bundle.name, by });
+    await this._tell('bundle', (n) =>
+      n.bundleChanged({ bundle: bundle.name, catalogs: bundle.catalogs }),
+    );
     return bundle;
   }
 
@@ -167,6 +173,8 @@ class TextServerImpl implements TextServer {
     const resource = textCheck.resource(value);
     await this._store.putResource(resource);
     log.info('text resource written', { entity: resource.entity, by });
+    const values = { [resource.key]: textResolver.resource(resource, {}) };
+    await this._tell('resource', (n) => n.resourcesChanged({ entity: resource.entity, values }));
     return resource;
   }
 
@@ -185,20 +193,117 @@ class TextServerImpl implements TextServer {
   async removeCatalog(name: string, by?: string): Promise<void> {
     this._removed(await this._store.removeCatalog(name), 'catalog', name);
     log.info('text catalog removed', { name, by });
+    await this._catalogChanged(name);
   }
 
   async removeBundle(name: string, by?: string): Promise<void> {
     this._removed(await this._store.removeBundle(name), 'bundle', name);
     log.info('text bundle removed', { name, by });
+    await this._tell('bundle', (n) => n.bundleChanged({ bundle: name, catalogs: [] }));
   }
 
   async removeResource(entity: string, key: string, by?: string): Promise<void> {
     this._removed(await this._store.removeResource(entity, key), 'resource', `${entity} ${key}`);
     log.info('text resource removed', { entity, by });
+    await this._tell('resource', (n) => n.resourcesChanged({ entity, values: { [key]: {} } }));
   }
 
   $testReset(): void {
     this._store = textStores.memory();
+    this._notifiers = [];
+  }
+
+  /**
+   * Tells the notifiers that a catalog changed, with every catalog that takes from it (`inherits`,
+   * `$ref`), resolved without variations; a removed one, or one that cannot be resolved now, is
+   * `{}`.
+   */
+  private async _catalogChanged(name: string): Promise<void> {
+    if (this._notifiers.length === 0) {
+      return;
+    }
+    const all = await this._walk((limit, offset) => this._store.listCatalogs(limit, offset));
+    const users = new Map<string, Set<string>>();
+    for (const catalog of all) {
+      const used = [
+        ...(catalog.inherits ?? []),
+        ...Object.values(catalog.values).flatMap((v) => ('$ref' in v ? [v.$ref] : [])),
+      ];
+      for (const target of used) {
+        const set = users.get(target) ?? new Set<string>();
+        set.add(catalog.name);
+        users.set(target, set);
+      }
+    }
+    const changed = new Set<string>([name]);
+    const queue = [name];
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+      for (const user of users.get(next) ?? []) {
+        if (!changed.has(user)) {
+          changed.add(user);
+          queue.push(user);
+        }
+      }
+    }
+    const load = this._loader();
+    const catalogs: Record<string, TextDoc> = {};
+    for (const changedName of changed) {
+      try {
+        catalogs[changedName] =
+          (await load(changedName)) === undefined
+            ? {}
+            : await textResolver.catalog(changedName, {}, load);
+      } catch (e) {
+        log.warn('a changed text catalog cannot be resolved; sent as empty', BaseError.cast(e), {
+          name: changedName,
+        });
+        catalogs[changedName] = {};
+      }
+    }
+    const bundles: Record<string, string[]> = {};
+    for (const bundle of await this._walk((limit, offset) =>
+      this._store.listBundles(limit, offset),
+    )) {
+      for (const catalog of bundle.catalogs) {
+        if (changed.has(catalog)) {
+          (bundles[catalog] ??= []).push(bundle.name);
+        }
+      }
+    }
+    await this._tell('catalogs', (n) => n.catalogsChanged({ catalogs, bundles }));
+  }
+
+  /** Every item of a paged list. */
+  private async _walk<T>(
+    page: (limit: number, offset: number) => Promise<TextPage<T>>,
+  ): Promise<T[]> {
+    const out: T[] = [];
+    for (let offset = 0; ; offset += WALK_PAGE) {
+      const { items, total } = await page(WALK_PAGE, offset);
+      out.push(...items);
+      if (items.length === 0 || offset + items.length >= total) {
+        return out;
+      }
+    }
+  }
+
+  /** Runs a notice on every notifier; one that fails is logged and the others go on. */
+  private async _tell(
+    what: string,
+    notice: (notifier: TextNotifier) => Promise<void>,
+  ): Promise<void> {
+    await Promise.all(
+      this._notifiers.map(async (notifier) => {
+        try {
+          await notice(notifier);
+        } catch (e) {
+          log.error('a text notifier failed', BaseError.cast(e), {
+            notifier: notifier.name,
+            what,
+          });
+        }
+      }),
+    );
   }
 
   /** Loads the catalogs of one read from the store, each once. */

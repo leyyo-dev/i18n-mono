@@ -31,7 +31,7 @@
 # @leyyo/i18n-server
 
 What an application mounts to be a text server: it keeps text catalogs, bundles and resources in a
-store and serves them resolved for a language and the criteria of a read (the contracts of
+store and serves them resolved for the variations of a read (the contracts of
 `@leyyo/i18n`).
 
 ```bash
@@ -56,12 +56,19 @@ textServerApi(); // read and write
 textServerApi({ write: false }); // only the reads, on a service that only serves texts
 ```
 
-- The read routes (`/leyyo/texts/...`) resolve `inherits`, `$ref` and the variations that match
-  the criteria of the query.
+- The read routes (`/leyyo/texts/...`) take several names at once and resolve `inherits`, `$ref`
+  and the variations that match the query (`?tenant=acme&device=mobile&device=tablet`): without a
+  language every language, with one (`/leyyo/texts/tr/...`) plain texts. A name that does not
+  exist is left out.
 - The write routes (`/leyyo/text-catalogs`, `/leyyo/text-bundles`, `/leyyo/text-resources`)
   check what they are given and keep it whole; the application guards them with its own
   authorization. A write logs its `by`.
-- `textServer` does the same work in code (`putCatalog`, `bundle`, `pick`...).
+- `textServer` does the same work in code (`putCatalog`, `bundles`, `catalogs`, `pick`...).
 - `textStores.memory()` keeps everything in the process: tests and a developer machine.
 
-Telling services that texts changed (through a broker) comes later.
+- `textServer.notify(notifier)` tells of every change: a catalog with every catalog that takes from
+  it (`inherits`, `$ref`), resolved without variations; a removed one as `{}`. The notifiers are
+  `brokerTextNotifier` of `@leyyo/i18n-broker/server` and `webhookTextNotifier` of
+  `@leyyo/i18n-webhook/notifier`; one that fails is logged, the change stays.
+- `@leyyo/i18n-server/testing` gives the server as the channels of a client in the process, without
+  HTTP (`memoryTextReader()`, `memoryTextSender()`), for the tests of a service.

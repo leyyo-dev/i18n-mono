@@ -23,7 +23,12 @@
   "type": "module",
   "workspaces": [
     "workspaces/base",
-    "workspaces/server"
+    "workspaces/server",
+    "workspaces/client",
+    "workspaces/http",
+    "workspaces/cache",
+    "workspaces/webhook",
+    "workspaces/broker"
   ],
   "engines": {
     "node": ">=26"

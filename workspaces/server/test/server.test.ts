@@ -10,6 +10,12 @@ import {
 } from '@leyyo/core';
 import { httpServer, HttpServerHost, MemoryHttpProvider } from '@leyyo/server';
 import { DocumentMemory } from '@leyyo/document/testing';
+import type {
+  TextBundleChange,
+  TextCatalogsChange,
+  TextNotifier,
+  TextResourcesChange,
+} from '@leyyo/i18n';
 import { textServer, textServerApi, textStores } from '@leyyo/i18n-server';
 
 const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
@@ -62,24 +68,26 @@ describe('[1.1] a text server over HTTP', () => {
     await put('/leyyo/text-bundles/company.project.web', {
       catalogs: ['company.project.Task#properties', 'company.project.TaskStatus'],
     });
-    const plain = await get('/leyyo/texts/tr/bundles/company.project.web');
+    const plain = await get('/leyyo/texts/tr/bundles?names=company.project.web&names=company.none');
     expect(plain.status).toBe(200);
     expect(plain.body).toEqual({
-      bundle: 'company.project.web',
-      language: 'tr',
-      roots: {
-        'company.project.Task#properties': { createdAt: 'Oluşturulma', code: 'Görev no' },
-        'company.project.TaskStatus': { todo: 'Yapılacak' },
-      },
+      'company.project.Task#properties': { createdAt: 'Oluşturulma', code: 'Görev no' },
+      'company.project.TaskStatus': { todo: 'Yapılacak' },
     });
-    const acme = await get('/leyyo/texts/tr/bundles/company.project.web?tenant=acme&language=en');
+    const acme = await get(
+      '/leyyo/texts/tr/bundles?names=company.project.web&tenant=other&tenant=acme&language=en',
+    );
     expect(
-      (acme.body as { roots: Record<string, Record<string, string>> }).roots[
-        'company.project.Task#properties'
-      ]?.['code'],
+      (acme.body as Record<string, Record<string, string>>)['company.project.Task#properties']?.[
+        'code'
+      ],
     ).toBe('İş no');
-    const one = await get('/leyyo/texts/en/catalogs/company.project.TaskStatus');
-    expect(one.body).toEqual({ todo: 'Todo' });
+    const one = await get('/leyyo/texts/en/catalogs?names=company.project.TaskStatus');
+    expect(one.body).toEqual({ 'company.project.TaskStatus': { todo: 'Todo' } });
+    const docs = await get('/leyyo/texts/catalogs?names=company.project.TaskStatus');
+    expect(docs.body).toEqual({
+      'company.project.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
+    });
   });
 
   it('[1.1.2] keeps resources and reads one, several by key and a page', async () => {
@@ -99,10 +107,18 @@ describe('[1.1] a text server over HTTP', () => {
       );
       expect(answer.status).toBe(200);
     }
-    const one = await get(
-      `/leyyo/texts/tr/resources/company.project.Product/${encodeURIComponent('3425678|03')}?device=mobile`,
-    );
-    expect(one.body).toEqual({ name: 'Bmw' });
+    const one = await memory.inject({
+      method: 'POST',
+      path: '/leyyo/texts/tr/resources/company.project.Product/pick?device=mobile',
+      body: { keys: ['3425678|03'] },
+    });
+    expect(one.body).toEqual({ '3425678|03': { name: 'Bmw' } });
+    const docs = await memory.inject({
+      method: 'POST',
+      path: '/leyyo/texts/resources/company.project.Product/pick',
+      body: { keys: ['1|03'] },
+    });
+    expect(docs.body).toEqual({ '1|03': { name: { tr: 'Audi A4', en: 'Audi A4' } } });
     const picked = await memory.inject({
       method: 'POST',
       path: '/leyyo/texts/en/resources/company.project.Product/pick',
@@ -130,7 +146,7 @@ describe('[1.1] a text server over HTTP', () => {
       params: { path: 'values.a.tr' },
     });
     expect((await get('/leyyo/text-catalogs/company.none')).status).toBe(404);
-    expect((await get('/leyyo/texts/tr/bundles/company.none')).status).toBe(404);
+    expect((await get('/leyyo/texts/tr/bundles?names=company.none')).body).toEqual({});
     expect(
       (
         await memory.inject({
@@ -139,7 +155,9 @@ describe('[1.1] a text server over HTTP', () => {
         })
       ).status,
     ).toBe(204);
-    expect((await get('/leyyo/texts/tr/bundles/company.project.web')).status).toBe(404);
+    expect(
+      Object.keys((await get('/leyyo/texts/tr/bundles?names=company.project.web')).body as object),
+    ).toEqual(['company.project.Task#properties']);
     const list = await get('/leyyo/text-catalogs?limit=10');
     expect((list.body as { pagination: { total: number } }).pagination.total).toBe(2);
   });
@@ -176,22 +194,117 @@ describe('[1.2] the document store', () => {
         key: '1|01',
         values: { n: { tr: 'Q' } },
       });
-      expect(await textServer.catalog('company.a', 'tr', {})).toEqual({ x: 'X' });
-      const page = await textServer.resources('company.P', 'tr', {}, 10, 0);
+      expect(await textServer.catalogs(['company.a'], {})).toEqual({
+        'company.a': { x: { tr: 'X' } },
+      });
+      const page = await textServer.resources('company.P', {}, 10, 0);
       expect(page).toEqual({
         items: [
-          { key: '1|01', texts: { n: 'A' } },
-          { key: '2|01', texts: { n: 'B' } },
+          { key: '1|01', values: { n: { tr: 'A' } } },
+          { key: '2|01', values: { n: { tr: 'B' } } },
         ],
         total: 2,
       });
-      expect(await textServer.pick('company.P', ['2|01', 'x'], 'tr', {})).toEqual({
-        '2|01': { n: 'B' },
+      expect(await textServer.pick('company.P', ['2|01', 'x'], {})).toEqual({
+        '2|01': { n: { tr: 'B' } },
       });
       await textServer.removeResource('company.P', '2|01');
       await expect(textServer.removeResource('company.P', '2|01')).rejects.toThrow();
     } finally {
       await store.close();
     }
+  });
+});
+
+describe('[1.3] change notices', () => {
+  it('[1.3.1] a catalog tells its users, a bundle and a resource tell themselves', async () => {
+    textServer.$testReset();
+    const catalogs: TextCatalogsChange[] = [];
+    const resources: TextResourcesChange[] = [];
+    const bundles: TextBundleChange[] = [];
+    const notifier: TextNotifier = {
+      name: 'test',
+      catalogsChanged: (c) => {
+        catalogs.push(c);
+        return Promise.resolve();
+      },
+      resourcesChanged: (c) => {
+        resources.push(c);
+        return Promise.resolve();
+      },
+      bundleChanged: (c) => {
+        bundles.push(c);
+        return Promise.resolve();
+      },
+    };
+    const failing: TextNotifier = {
+      name: 'failing',
+      catalogsChanged: () => Promise.reject(new Error('down')),
+      resourcesChanged: () => Promise.reject(new Error('down')),
+      bundleChanged: () => Promise.reject(new Error('down')),
+    };
+    textServer.notify(failing);
+    textServer.notify(notifier);
+    await textServer.putCatalog({
+      name: 'company.ids',
+      type: 'catalog',
+      values: { id: { en: 'Id' } },
+    });
+    await textServer.putCatalog({
+      name: 'company.p.Task#properties',
+      type: 'properties',
+      values: { id: { $ref: 'company.ids', key: 'id' } },
+    });
+    await textServer.putBundle({ name: 'company.p.web', catalogs: ['company.p.Task#properties'] });
+    catalogs.length = 0;
+    await textServer.putCatalog({
+      name: 'company.ids',
+      type: 'catalog',
+      values: { id: { en: 'ID' } },
+    });
+    expect(catalogs).toEqual([
+      {
+        catalogs: {
+          'company.ids': { id: { en: 'ID' } },
+          'company.p.Task#properties': { id: { en: 'ID' } },
+        },
+        bundles: { 'company.p.Task#properties': ['company.p.web'] },
+      },
+    ]);
+    await textServer.putResource({ entity: 'company.P', key: '1', values: { n: { en: 'A' } } });
+    await textServer.removeResource('company.P', '1');
+    expect(resources).toEqual([
+      { entity: 'company.P', values: { '1': { n: { en: 'A' } } } },
+      { entity: 'company.P', values: { '1': {} } },
+    ]);
+    await textServer.removeBundle('company.p.web');
+    expect(bundles.at(-1)).toEqual({ bundle: 'company.p.web', catalogs: [] });
+    textServer.$testReset();
+  });
+});
+
+describe('[1.4] the memory channels', () => {
+  it('[1.4.1] a client reads, sends and hears changes without HTTP', async () => {
+    const { textClient } = await import('@leyyo/i18n-client');
+    const { clientTextNotifier } = await import('@leyyo/i18n-client/testing');
+    const { memoryTextReader, memoryTextSender } = await import('@leyyo/i18n-server/testing');
+    textServer.$testReset();
+    textServer.notify(clientTextNotifier());
+    await textServer.putCatalog({ name: 'company.a', type: 'catalog', values: { x: { tr: 'X' } } });
+    textClient.configure({ mode: 'app', reader: memoryTextReader(), sender: memoryTextSender() });
+    expect(await textClient.catalogPlain(['company.a'], 'tr', {})).toEqual({
+      'company.a': { x: 'X' },
+    });
+    await textServer.putCatalog({ name: 'company.a', type: 'catalog', values: { x: { tr: 'Y' } } });
+    expect(await textClient.catalogValues(['company.a'], {})).toEqual({
+      'company.a': { x: { tr: 'Y' } },
+    });
+    await textClient.sendResource('company.P', '1', { n: { tr: 'A' } });
+    textClient.configure({ mode: 'server', reader: memoryTextReader() });
+    expect(await textClient.resourcePlain('company.P', ['1'], 'tr', {})).toEqual({
+      '1': { n: 'A' },
+    });
+    textClient.$testReset();
+    textServer.$testReset();
   });
 });

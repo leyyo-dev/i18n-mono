@@ -5,26 +5,29 @@ import {
   TextCatalogApi,
   textCheck,
   TextReadApi,
+  textResolver,
   TextResourceApi,
   type BundlePath,
-  type BundleTextsPath,
   type CatalogPath,
-  type CatalogTextsPath,
   type EntityResourcesQuery,
-  type PickResourcesInput,
+  type LanguageNamesQuery,
+  type NamesQuery,
+  type PickDocsInput,
+  type PickTextsInput,
   type PutBundleInput,
   type PutCatalogInput,
   type PutResourceInput,
-  type ResolvedBundle,
-  type ResolvedResource,
-  type ResolvedTexts,
+  type ResourceDocsQuery,
   type ResourcePath,
-  type ResourceTextsPath,
   type ResourceTextsQuery,
   type TextBundle,
   type TextCatalog,
-  type TextCriteria,
+  type TextDoc,
+  type TextPlain,
   type TextResource,
+  type TextResourceDoc,
+  type TextResourcePlain,
+  type TextVariations,
 } from '@leyyo/i18n';
 import { Controller, HTTP_REQUEST } from '@leyyo/server';
 import { textServer } from './text-server.ts';
@@ -33,31 +36,73 @@ import { textServer } from './text-server.ts';
 const given = <K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> =>
   (value === undefined ? {} : { [key]: value }) as Partial<Record<K, V>>;
 
-/** The criteria of a read: the keys of its query but the reserved ones. */
-const criteriaOf = (ctx: HandlerContext | undefined): TextCriteria =>
-  textCheck.criteria(ctx?.find(HTTP_REQUEST)?.query ?? {});
+/** The variations of a read: the keys of its query but the reserved ones. */
+const variationsOf = (ctx: HandlerContext | undefined): TextVariations =>
+  textCheck.variations(ctx?.find(HTTP_REQUEST)?.query ?? {});
+
+/** Every text of the docs in a language. */
+const plainOf = (
+  docs: Readonly<Record<string, TextDoc>>,
+  language: string,
+): Record<string, TextPlain> =>
+  Object.fromEntries(
+    Object.entries(docs).map(([name, doc]) => [name, textResolver.plain(doc, language)]),
+  );
 
 /** The routes that read texts; their FQNs are in Leyyo's scope, served under /leyyo/. */
 const makeRead = (): AnyClass => {
   @Fqn('leyyo.i18n.server.TextReadController')
   @Controller()
   class TextReadController extends TextReadApi {
-    override bundle(input: BundleTextsPath, ctx?: HandlerContext): Promise<ResolvedBundle> {
-      return textServer.bundle(input.bundle, input.language, criteriaOf(ctx));
+    override bundleDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
+      return textServer.bundles(input.names, variationsOf(ctx));
     }
 
-    override catalog(input: CatalogTextsPath, ctx?: HandlerContext): Promise<ResolvedTexts> {
-      return textServer.catalog(input.name, input.language, criteriaOf(ctx));
-    }
-
-    override async resources(
-      input: ResourceTextsQuery,
+    override async bundleTexts(
+      input: LanguageNamesQuery,
       ctx?: HandlerContext,
-    ): Promise<HttpList<ResolvedResource>> {
+    ): Promise<Record<string, TextPlain>> {
+      return plainOf(await textServer.bundles(input.names, variationsOf(ctx)), input.language);
+    }
+
+    override catalogDocs(
+      input: NamesQuery,
+      ctx?: HandlerContext,
+    ): Promise<Record<string, TextDoc>> {
+      return textServer.catalogs(input.names, variationsOf(ctx));
+    }
+
+    override async catalogTexts(
+      input: LanguageNamesQuery,
+      ctx?: HandlerContext,
+    ): Promise<Record<string, TextPlain>> {
+      return plainOf(await textServer.catalogs(input.names, variationsOf(ctx)), input.language);
+    }
+
+    override pickDocs(
+      input: PickDocsInput,
+      ctx?: HandlerContext,
+    ): Promise<Record<string, TextDoc>> {
+      return textServer.pick(input.entity, input.keys, variationsOf(ctx));
+    }
+
+    override async pickTexts(
+      input: PickTextsInput,
+      ctx?: HandlerContext,
+    ): Promise<Record<string, TextPlain>> {
+      return plainOf(
+        await textServer.pick(input.entity, input.keys, variationsOf(ctx)),
+        input.language,
+      );
+    }
+
+    override async resourceDocs(
+      input: ResourceDocsQuery,
+      ctx?: HandlerContext,
+    ): Promise<HttpList<TextResourceDoc>> {
       const page = await textServer.resources(
         input.entity,
-        input.language,
-        criteriaOf(ctx),
+        variationsOf(ctx),
         input.limit,
         input.offset,
       );
@@ -68,15 +113,23 @@ const makeRead = (): AnyClass => {
       });
     }
 
-    override resource(input: ResourceTextsPath, ctx?: HandlerContext): Promise<ResolvedTexts> {
-      return textServer.resource(input.entity, input.key, input.language, criteriaOf(ctx));
-    }
-
-    override pick(
-      input: PickResourcesInput,
+    override async resourceTexts(
+      input: ResourceTextsQuery,
       ctx?: HandlerContext,
-    ): Promise<Readonly<Record<string, ResolvedTexts>>> {
-      return textServer.pick(input.entity, input.keys, input.language, criteriaOf(ctx));
+    ): Promise<HttpList<TextResourcePlain>> {
+      const page = await textServer.resources(
+        input.entity,
+        variationsOf(ctx),
+        input.limit,
+        input.offset,
+      );
+      return HttpList.of(
+        page.items.map((r) => ({
+          key: r.key,
+          texts: textResolver.plain(r.values, input.language),
+        })),
+        { limit: input.limit, offset: input.offset, total: page.total },
+      );
     }
   }
   return TextReadController;

@@ -10,95 +10,166 @@ import {
   Path,
   Post,
   Put,
+  Query,
   Status,
 } from '@leyyo/common-http';
 import type {
-  ResolvedBundle,
-  ResolvedResource,
-  ResolvedTexts,
   TextBundle,
+  TextBundleChange,
   TextCatalog,
+  TextCatalogsChange,
+  TextDoc,
+  TextPlain,
   TextResource,
+  TextResourceDoc,
+  TextResourcePlain,
+  TextResourcesChange,
 } from './types.ts';
 
-/** A bundle of a language; the criteria of the read are the keys of the query (`?tenant=acme`). */
-export class BundleTextsPath {
-  @Path() @Field('text') language!: string;
-  @Path() @Field('text') bundle!: string;
+/** Bundles or catalogs by name, in every language. */
+export class NamesQuery {
+  @Query() @Field('List<text>') names!: string[];
 }
 
-/** One catalog of a language, outside a bundle (an enum a page shows). */
-export class CatalogTextsPath {
+/** Bundles or catalogs by name, in a language. */
+export class LanguageNamesQuery extends NamesQuery {
   @Path() @Field('text') language!: string;
-  @Path() @Field('text') name!: string;
 }
 
-/** The resources of an entity in a language, a page at a time. */
-export class ResourceTextsQuery extends PageQuery {
-  @Path() @Field('text') language!: string;
-  @Path() @Field('text') entity!: string;
-}
-
-/** One resource of an entity in a language. */
-export class ResourceTextsPath {
-  @Path() @Field('text') language!: string;
-  @Path() @Field('text') entity!: string;
-  @Path() @Field('text') key!: string;
-}
-
-/** Several resources of an entity in a language, by their keys. */
-export class PickResourcesInput {
-  @Path() @Field('text') language!: string;
+/** Resources of an entity by key, in every language. */
+export class PickDocsInput {
   @Path() @Field('text') entity!: string;
   @Body() @Field('List<text>') keys!: string[];
 }
 
+/** Resources of an entity by key, in a language. */
+export class PickTextsInput extends PickDocsInput {
+  @Path() @Field('text') language!: string;
+}
+
+/** The resources of an entity in every language, a page at a time. */
+export class ResourceDocsQuery extends PageQuery {
+  @Path() @Field('text') entity!: string;
+}
+
+/** The resources of an entity in a language, a page at a time. */
+export class ResourceTextsQuery extends ResourceDocsQuery {
+  @Path() @Field('text') language!: string;
+}
+
 /**
- * Reads texts resolved for a language and the criteria of the read (every query key but the
- * reserved `language`, `lang`, `names`, `limit`, `offset`). A service reads it through
+ * Reads texts resolved for the variations of the read: every query key but the reserved
+ * `language`, `lang`, `names`, `limit`, `offset`, with all its values. Without a language in the
+ * path a text comes in every language (`TextDoc`), with one as a plain text (`TextPlain`). A name
+ * or key that does not exist is left out of the answer. A service reads it through
  * `@leyyo/i18n-http`; a text server serves it with `@leyyo/i18n-server`.
  */
 @HttpApi('/leyyo/texts')
 export class TextReadApi {
-  /** Every catalog of a bundle. */
-  @Get('/:language/bundles/:bundle')
-  @Input(BundleTextsPath)
-  bundle(input: BundleTextsPath): Promise<ResolvedBundle> {
+  /** The catalogs of the bundles, flattened: a catalog in two of them comes once. */
+  @Get('/bundles')
+  @Input(NamesQuery)
+  bundleDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
     return contract(input);
   }
 
-  /**
-   *
-   */
-  @Get('/:language/catalogs/:name')
-  @Input(CatalogTextsPath)
-  catalog(input: CatalogTextsPath): Promise<ResolvedTexts> {
+  /** The catalogs of the bundles in a language. */
+  @Get('/:language/bundles')
+  @Input(LanguageNamesQuery)
+  bundleTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
     return contract(input);
   }
 
-  /**
-   *
-   */
+  /** The catalogs by name. */
+  @Get('/catalogs')
+  @Input(NamesQuery)
+  catalogDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
+    return contract(input);
+  }
+
+  /** The catalogs by name in a language. */
+  @Get('/:language/catalogs')
+  @Input(LanguageNamesQuery)
+  catalogTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
+    return contract(input);
+  }
+
+  /** The resources of an entity by key. */
+  @Post('/resources/:entity/pick')
+  @Input(PickDocsInput)
+  @Status(200)
+  pickDocs(input: PickDocsInput): Promise<Readonly<Record<string, TextDoc>>> {
+    return contract(input);
+  }
+
+  /** The resources of an entity by key in a language. */
+  @Post('/:language/resources/:entity/pick')
+  @Input(PickTextsInput)
+  @Status(200)
+  pickTexts(input: PickTextsInput): Promise<Readonly<Record<string, TextPlain>>> {
+    return contract(input);
+  }
+
+  /** A page of the resources of an entity. */
+  @Get('/resources/:entity')
+  @Input(ResourceDocsQuery)
+  resourceDocs(input: ResourceDocsQuery): Promise<HttpList<TextResourceDoc>> {
+    return contract(input);
+  }
+
+  /** A page of the resources of an entity in a language. */
   @Get('/:language/resources/:entity')
   @Input(ResourceTextsQuery)
-  resources(input: ResourceTextsQuery): Promise<HttpList<ResolvedResource>> {
+  resourceTexts(input: ResourceTextsQuery): Promise<HttpList<TextResourcePlain>> {
+    return contract(input);
+  }
+}
+
+/** Catalogs that changed. */
+export class CatalogsChangeInput implements TextCatalogsChange {
+  @Body() @Field('unknown') catalogs!: Record<string, TextDoc>;
+}
+
+/** Resources of an entity that changed. */
+export class ResourcesChangeInput implements TextResourcesChange {
+  @Body() @Field('text') entity!: string;
+  @Body() @Field('unknown') values!: Record<string, TextDoc>;
+}
+
+/** A bundle that changed. */
+export class BundleChangeInput implements TextBundleChange {
+  @Body() @Field('text') bundle!: string;
+  @Body() @Field('List<text>') catalogs!: string[];
+}
+
+/**
+ * The webhook of a service: a text server calls it with what changed (`@leyyo/i18n-http` serves
+ * it with `textWebhookApi`, and sends to it with `webhookTextNotifier`). Its prefix and security
+ * are the application's.
+ */
+@HttpApi('/leyyo')
+export class TextChangeApi {
+  /** Catalogs changed; a removed one is `{}`. */
+  @Post('/catalogs')
+  @Input(CatalogsChangeInput)
+  @Status(204)
+  catalogs(input: CatalogsChangeInput): Promise<void> {
     return contract(input);
   }
 
-  /**
-   *
-   */
-  @Get('/:language/resources/:entity/:key')
-  @Input(ResourceTextsPath)
-  resource(input: ResourceTextsPath): Promise<ResolvedTexts> {
+  /** Resources of an entity changed (the `server` mode only); a removed one is `{}`. */
+  @Post('/resources')
+  @Input(ResourcesChangeInput)
+  @Status(204)
+  resources(input: ResourcesChangeInput): Promise<void> {
     return contract(input);
   }
 
-  /** The found resources by key; a key without a resource is left out. */
-  @Post('/:language/resources/:entity/pick')
-  @Input(PickResourcesInput)
-  @Status(200)
-  pick(input: PickResourcesInput): Promise<Readonly<Record<string, ResolvedTexts>>> {
+  /** A bundle changed: its catalogs now. */
+  @Post('/bundles')
+  @Input(BundleChangeInput)
+  @Status(204)
+  bundles(input: BundleChangeInput): Promise<void> {
     return contract(input);
   }
 }

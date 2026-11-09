@@ -1,0 +1,196 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DeveloperError } from '@leyyo/core';
+import type { TextDoc, TextPlain } from '@leyyo/i18n';
+import { textClient, type TextQuery, type TextReader } from '@leyyo/i18n-client';
+
+/** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
+class FakeReader implements TextReader {
+  calls: string[] = [];
+  readonly catalogsOf: Record<string, Record<string, TextDoc>> = {
+    'company.p.web': {
+      'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
+      'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
+    },
+  };
+
+  bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
+    this.calls.push(`bundles ${names.join(',')}`);
+    const out: Record<string, TextDoc> = {};
+    for (const n of names) {
+      for (const [catalog, doc] of Object.entries(this.catalogsOf[n] ?? {})) {
+        out[catalog] = this._vary(doc, variations);
+      }
+    }
+    return Promise.resolve(out);
+  }
+
+  catalogs(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
+    this.calls.push(`catalogs ${names.join(',')} ${JSON.stringify(variations)}`);
+    const all = Object.assign({}, ...Object.values(this.catalogsOf)) as Record<string, TextDoc>;
+    const out: Record<string, TextDoc> = {};
+    for (const n of names) {
+      const doc = all[n];
+      if (doc !== undefined) {
+        out[n] = this._vary(doc, variations);
+      }
+    }
+    return Promise.resolve(out);
+  }
+
+  async catalogTexts(
+    names: readonly string[],
+    language: string,
+    variations: TextQuery,
+  ): Promise<Record<string, TextPlain>> {
+    const docs = await this.catalogs(names, variations);
+    return Object.fromEntries(
+      Object.entries(docs).map(([n, doc]) => [
+        n,
+        Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, v[language] ?? ''])),
+      ]),
+    );
+  }
+
+  resources(entity: string, keys: readonly string[]): Promise<Record<string, TextDoc>> {
+    this.calls.push(`resources ${entity} ${keys.join(',')}`);
+    return Promise.resolve(
+      Object.fromEntries(keys.filter((k) => k !== 'none').map((k) => [k, { name: { tr: k } }])),
+    );
+  }
+
+  resourceTexts(): Promise<Record<string, TextPlain>> {
+    return Promise.resolve({});
+  }
+
+  private _vary(doc: TextDoc, variations: TextQuery): TextDoc {
+    return variations['tenant']?.includes('acme') === true && doc['code'] !== undefined
+      ? { ...doc, code: { tr: 'İş no' } }
+      : doc;
+  }
+}
+
+afterEach(() => {
+  textClient.$testReset();
+});
+
+describe('[1.1] reads', () => {
+  it('[1.1.1] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const first = await textClient.bundleValues(['company.p.web', 'company.none']);
+    expect(Object.keys(first)).toEqual(['company.p.Task#properties', 'company.p.TaskStatus']);
+    await textClient.bundleValues(['company.p.web', 'company.none']);
+    expect(await textClient.catalogValues(['company.p.TaskStatus', 'company.x'])).toEqual({
+      'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
+    });
+    await textClient.catalogValues(['company.x']);
+    expect(reader.calls).toEqual([
+      'bundles company.p.web',
+      'bundles company.none',
+      'catalogs company.x {}',
+    ]);
+  });
+
+  it('[1.1.2] variations are part of the key; plain reads are kept apart by language', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader, variations: () => ({ tenant: ['acme'] }) });
+    const acme = await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
+    const plain = await textClient.catalogPlain(['company.p.Task#properties'], 'tr', {});
+    expect(acme).toEqual({ 'company.p.Task#properties': { code: 'İş no' } });
+    expect(plain).toEqual({ 'company.p.Task#properties': { code: 'Görev no' } });
+    await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
+    expect(reader.calls.length).toBe(2);
+  });
+
+  it('[1.1.3] concurrent reads of one key go to the server once', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    await Promise.all([
+      textClient.catalogValues(['company.p.TaskStatus']),
+      textClient.catalogValues(['company.p.TaskStatus']),
+      textClient.resourceValues('company.P', ['1|01', 'none']),
+      textClient.resourceValues('company.P', ['1|01']),
+    ]);
+    expect(reader.calls).toEqual([
+      'catalogs company.p.TaskStatus {}',
+      'resources company.P 1|01,none',
+    ]);
+  });
+});
+
+describe('[1.2] changes', () => {
+  it('[1.2.1] a change is kept as the read without variations and clears the others', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const names: string[][] = [];
+    textClient.onChange((n) => {
+      names.push([...n]);
+    });
+    await textClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
+    await textClient.applyCatalogs({
+      catalogs: { 'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } } },
+    });
+    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({
+      'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } },
+    });
+    await textClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
+    expect(reader.calls.filter((c) => c.includes('acme')).length).toBe(2);
+    await textClient.applyCatalogs({ catalogs: { 'company.p.Task#properties': {} } });
+    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({});
+    await textClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
+    expect(await textClient.bundleCatalogs('company.p.web')).toEqual(['company.p.TaskStatus']);
+    expect(names).toEqual([
+      ['company.p.Task#properties'],
+      ['company.p.Task#properties'],
+      ['company.p.web'],
+    ]);
+  });
+
+  it('[1.2.2] a source gives the bundles by language for common-i18n', async () => {
+    textClient.configure({ mode: 'server', reader: new FakeReader() });
+    expect(await textClient.source(['company.p.web']).load()).toEqual({
+      tr: {
+        'company.p.Task#properties': { code: 'Görev no' },
+        'company.p.TaskStatus': { todo: 'Yapılacak' },
+      },
+      en: {
+        'company.p.Task#properties': { code: 'Task no' },
+        'company.p.TaskStatus': { todo: 'Todo' },
+      },
+    });
+  });
+});
+
+describe('[1.3] modes and setup', () => {
+  it('[1.3.1] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
+    const keyOf = (e: unknown): string => (e as DeveloperError).message;
+    await expect(textClient.catalogValues(['a.b'])).rejects.toBeInstanceOf(DeveloperError);
+    textClient.configure({ mode: 'app', reader: new FakeReader() });
+    const wrong = await textClient.resourceValues('company.P', ['1']).catch((e: unknown) => e);
+    expect(wrong).toBeInstanceOf(DeveloperError);
+    const sent: unknown[] = [];
+    await expect(
+      textClient.sendResource('company.P', '1', { name: { tr: 'A' } }),
+    ).rejects.toBeInstanceOf(DeveloperError);
+    textClient.configure({
+      mode: 'app',
+      reader: new FakeReader(),
+      sender: {
+        send: (r) => {
+          sent.push(r);
+          return Promise.resolve();
+        },
+      },
+    });
+    await textClient.sendResource('company.P', '1', { name: { tr: 'A' } });
+    expect(sent).toEqual([{ entity: 'company.P', key: '1', values: { name: { tr: 'A' } } }]);
+    const reserved = await textClient
+      .catalogValues(['a.b'], { names: ['x'] })
+      .catch((e: unknown) => e);
+    expect(reserved).toBeInstanceOf(DeveloperError);
+    expect(keyOf(reserved)).toBeTypeOf('string');
+    expect(() => {
+      textClient.configure({ mode: 'none' as 'app', reader: new FakeReader() });
+    }).toThrow(DeveloperError);
+  });
+});

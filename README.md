@@ -21,7 +21,17 @@ Workspaces (all share one version):
 - `workspaces/base`: `@leyyo/i18n`, the models (catalog, bundle, resource, variation), their
   checks, the resolution and the HTTP contracts (`x-be-component`).
 - `workspaces/server`: `@leyyo/i18n-server`, what an application mounts to be a text server: the
-  stores and the routes (`x-be-component`).
+  stores, the routes and the change notices (`x-be-component`).
+- `workspaces/client`: `@leyyo/i18n-client`, the text client of a service: source modes,
+  cache-aside, changes applied; no transport of its own (`x-be-component`).
+- `workspaces/http`: `@leyyo/i18n-http`, the HTTP channel of the client: reading the server,
+  sending resources, headers of a request (`x-be-component`).
+- `workspaces/cache`: `@leyyo/i18n-cache`, the shared cache of the client over `@leyyo/cache`
+  (`x-be-component`).
+- `workspaces/webhook`: `@leyyo/i18n-webhook`, changes over webhooks: the routes of a service and
+  the notifier of the server (`x-be-component`).
+- `workspaces/broker`: `@leyyo/i18n-broker`, changes over a broker: topics per catalog, entity and
+  bundle, the listeners of a service, the publisher of the server (`x-be-component`).
 
 The design and its decisions are in `docs/design.md`.
 

@@ -58,21 +58,68 @@ export interface TextBundle {
   readonly catalogs: readonly string[];
 }
 
-/** The criteria of a read: one value per dimension, e.g. `{ tenant: 'acme', device: 'mobile' }`. */
-export type TextCriteria = Readonly<Record<string, string>>;
+/**
+ * The variations of a read: the values given per dimension, e.g.
+ * `{ tenant: ['acme'], device: ['mobile', 'tablet'] }`. The dimensions belong to the application.
+ */
+export type TextVariations = Readonly<Record<string, readonly string[]>>;
+
+/** Resolved texts in every language: `{ key: { tr: '…', en: '…' } }`. */
+export type TextDoc = Readonly<Record<string, TextValue>>;
 
 /** Resolved texts of one language: `{ key: text }`. */
-export type ResolvedTexts = Readonly<Record<string, string>>;
+export type TextPlain = Readonly<Record<string, string>>;
 
-/** The catalogs of a bundle, resolved for a language: `{ [catalog]: { key: text } }`. */
-export interface ResolvedBundle {
-  readonly bundle: string;
-  readonly language: LanguageCode;
-  readonly roots: Readonly<Record<string, ResolvedTexts>>;
+/** A resource resolved in every language, in a list. */
+export interface TextResourceDoc {
+  readonly key: string;
+  readonly values: TextDoc;
 }
 
 /** A resource resolved for a language, in a list. */
-export interface ResolvedResource {
+export interface TextResourcePlain {
   readonly key: string;
-  readonly texts: ResolvedTexts;
+  readonly texts: TextPlain;
+}
+
+/** Catalogs that changed, resolved without variations; a removed one is `{}`. */
+export interface TextCatalogsChange {
+  readonly catalogs: Readonly<Record<string, TextDoc>>;
+  /**
+   * The bundles that hold each changed catalog, for a notifier that sends by bundle; only between
+   * the text server and its notifiers, never sent.
+   */
+  readonly bundles?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Resources of an entity that changed, resolved without variations; a removed one is `{}`. */
+export interface TextResourcesChange {
+  readonly entity: string;
+  readonly values: Readonly<Record<string, TextDoc>>;
+}
+
+/** A bundle that changed: its catalogs now; none when it was removed. */
+export interface TextBundleChange {
+  readonly bundle: string;
+  readonly catalogs: readonly string[];
+}
+
+/** A resource a service owns, sent to the text server (the `app` mode). */
+export interface TextResourcePut {
+  readonly entity: string;
+  readonly key: string;
+  readonly values: Readonly<Record<string, TextValue>>;
+  readonly variations?: readonly TextVariation[];
+}
+
+/**
+ * Tells of the changes of a text server: over a broker (`@leyyo/i18n-broker`) or a webhook
+ * (`@leyyo/i18n-http`). `textServer.notify(notifier)` adds one.
+ */
+export interface TextNotifier {
+  /** For the logs. */
+  readonly name: string;
+  catalogsChanged(change: TextCatalogsChange): Promise<void>;
+  resourcesChanged(change: TextResourcesChange): Promise<void>;
+  bundleChanged(change: TextBundleChange): Promise<void>;
 }

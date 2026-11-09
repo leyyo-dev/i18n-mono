@@ -1,11 +1,12 @@
 import { TextCycleError, TextNotFoundError } from './errors.ts';
 import type {
   LanguageCode,
-  ResolvedTexts,
   TextCatalog,
-  TextCriteria,
+  TextDoc,
+  TextPlain,
   TextResource,
   TextVariation,
+  TextVariations,
 } from './types.ts';
 
 /** Gives a catalog by its name; `undefined` when there is none. */
@@ -15,60 +16,70 @@ export type TextCatalogLoader = (name: string) => Promise<TextCatalog | undefine
 type TextMaps = Map<string, Record<LanguageCode, string>>;
 
 /**
- * Resolves catalogs and resources for a language and the criteria of a read: the keys of
- * `inherits` in order, then the catalog's own values (a `$ref` replaced by the text it names), then
- * the variations whose criteria match, language by language. A language falls back to its base
- * language (`tr-TR` → `tr`).
+ * Resolves catalogs and resources for the variations of a read: the keys of `inherits` in order,
+ * then the catalog's own values (a `$ref` replaced by the text it names), then the variations
+ * that match, language by language.
  */
 export interface TextResolver {
   /**
-   * The texts of a catalog: `{ key: text }`; a key without a text in the language or its base is
-   * left out.
+   * The texts of a catalog in every language: `{ key: { tr, en } }`.
    * @throws {TextNotFoundError} for a catalog, or a key of a `$ref`, that does not exist.
    * @throws {TextCycleError} when catalogs take from each other in a circle.
    */
-  catalog(
-    name: string,
-    language: LanguageCode,
-    criteria: TextCriteria,
-    load: TextCatalogLoader,
-  ): Promise<ResolvedTexts>;
-  /** The texts of a resource: `{ field: text }`. */
-  resource(resource: TextResource, language: LanguageCode, criteria: TextCriteria): ResolvedTexts;
-  /** Whether a variation applies to a read: every dimension it names is given, with a listed value. */
-  matches(variation: TextVariation, criteria: TextCriteria): boolean;
+  catalog(name: string, variations: TextVariations, load: TextCatalogLoader): Promise<TextDoc>;
+  /** The texts of a resource in every language: `{ field: { tr, en } }`. */
+  resource(resource: TextResource, variations: TextVariations): TextDoc;
+  /**
+   * One text per key in a language, else its base language (`tr-TR` → `tr`); a key without
+   * either is left out.
+   */
+  plain(doc: TextDoc, language: LanguageCode): TextPlain;
+  /**
+   * Whether a variation applies to a read: every dimension it names is given, with a value in its
+   * list.
+   */
+  matches(variation: TextVariation, variations: TextVariations): boolean;
 }
 
 class TextResolverImpl implements TextResolver {
   async catalog(
     name: string,
-    language: LanguageCode,
-    criteria: TextCriteria,
+    variations: TextVariations,
     load: TextCatalogLoader,
-  ): Promise<ResolvedTexts> {
-    const maps = await this._maps(name, criteria, load, [], new Map());
-    return this._pick(maps, language);
+  ): Promise<TextDoc> {
+    return Object.fromEntries(await this._maps(name, variations, load, [], new Map()));
   }
 
-  resource(resource: TextResource, language: LanguageCode, criteria: TextCriteria): ResolvedTexts {
+  resource(resource: TextResource, variations: TextVariations): TextDoc {
     const maps: TextMaps = new Map(
       Object.entries(resource.values).map(([field, value]) => [field, { ...value }]),
     );
-    this._vary(maps, resource.variations, criteria);
-    return this._pick(maps, language);
+    this._vary(maps, resource.variations, variations);
+    return Object.fromEntries(maps);
   }
 
-  matches(variation: TextVariation, criteria: TextCriteria): boolean {
-    return Object.entries(variation.criteria).every(([dimension, values]) => {
-      const given = criteria[dimension];
-      return given !== undefined && values.includes(given);
-    });
+  plain(doc: TextDoc, language: LanguageCode): TextPlain {
+    const base = language.split('-')[0] ?? language;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(doc)) {
+      const text = value[language] ?? value[base];
+      if (text !== undefined) {
+        out[key] = text;
+      }
+    }
+    return out;
+  }
+
+  matches(variation: TextVariation, variations: TextVariations): boolean {
+    return Object.entries(variation.criteria).every(([dimension, values]) =>
+      (variations[dimension] ?? []).some((given) => values.includes(given)),
+    );
   }
 
   /** The texts of a catalog in every language, resolved once per read (`memo`). */
   private async _maps(
     name: string,
-    criteria: TextCriteria,
+    criteria: TextVariations,
     load: TextCatalogLoader,
     stack: readonly string[],
     memo: Map<string, Promise<TextMaps>>,
@@ -115,7 +126,7 @@ class TextResolverImpl implements TextResolver {
   private _vary(
     maps: TextMaps,
     variations: readonly TextVariation[] | undefined,
-    criteria: TextCriteria,
+    criteria: TextVariations,
   ): void {
     for (const variation of variations ?? []) {
       if (!this.matches(variation, criteria)) {
@@ -132,20 +143,7 @@ class TextResolverImpl implements TextResolver {
       }
     }
   }
-
-  /** One text per key: the language, else its base language. */
-  private _pick(maps: TextMaps, language: LanguageCode): ResolvedTexts {
-    const base = language.split('-')[0] ?? language;
-    const out: Record<string, string> = {};
-    for (const [key, value] of maps) {
-      const text = value[language] ?? value[base];
-      if (text !== undefined) {
-        out[key] = text;
-      }
-    }
-    return out;
-  }
 }
 
-/** Resolves catalogs and resources: `textResolver.catalog(name, 'tr', criteria, load)`. */
+/** Resolves catalogs and resources: `textResolver.catalog(name, { device: ['mobile'] }, load)`. */
 export const textResolver: TextResolver = new TextResolverImpl();

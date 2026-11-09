@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The text server of the Leyyo platform: what an application mounts to keep text catalogs, bundles and resources and to serve them resolved",
   "keywords": [
     "leyyo",
@@ -30,6 +30,11 @@
       "@leyyo/i18n-mono": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@leyyo/i18n-mono": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -59,17 +64,22 @@
     "@leyyo/common-http": "^4.1.127",
     "@leyyo/server": "^4.1.44",
     "@leyyo/i18n": "^0.1.0",
-    "@leyyo/document": "^4.1.38"
+    "@leyyo/document": "^4.1.38",
+    "@leyyo/i18n-client": "^0.1.0"
   },
   "devDependencies": {
     "@leyyo/core": "^4.1.127",
     "@leyyo/common-http": "^4.1.127",
     "@leyyo/server": "^4.1.44",
     "@leyyo/i18n": "*",
-    "@leyyo/document": "^4.1.38"
+    "@leyyo/document": "^4.1.38",
+    "@leyyo/i18n-client": "*"
   },
   "peerDependenciesMeta": {
     "@leyyo/document": {
+      "optional": true
+    },
+    "@leyyo/i18n-client": {
       "optional": true
     }
   }

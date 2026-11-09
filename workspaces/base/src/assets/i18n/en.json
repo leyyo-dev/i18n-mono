@@ -7,6 +7,10 @@
     "actions": "Actions",
     "catalog": "Catalog"
   },
+  "leyyo.i18n.TextSourceMode": {
+    "server": "Text server",
+    "app": "Application"
+  },
   "leyyo.i18n.error": {
     "InvalidTextError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
     "TextCycleError": "Text catalogs take from each other in a circle: {{chain}}",

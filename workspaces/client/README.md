@@ -1,0 +1,69 @@
+<!-- prettier-ignore-start -->
+<!-- banner:start -->
+```text
+░██  ░██  ░██████                            ░██░██                      ░██
+   ░████ ░██   ░██                           ░██                         ░██
+░██  ░██ ░██   ░██░████████         ░███████ ░██░██ ░███████ ░████████░████████
+░██  ░██  ░██████ ░██    ░██░██████░██    ░██░██░██░██    ░██░██    ░██  ░██
+░██  ░██ ░██   ░██░██    ░██       ░██       ░██░██░█████████░██    ░██  ░██
+░██  ░██ ░██   ░██░██    ░██       ░██    ░██░██░██░██       ░██    ░██  ░██
+░██░██████░██████ ░██    ░██        ░███████ ░██░██ ░███████ ░██    ░██   ░████
+```
+<!-- banner:end -->
+<!-- prettier-ignore-end -->
+
+🟩 leyyo
+🟩 i18n
+🟩 texts
+🟩 client
+🟩 cache-aside
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
+# @leyyo/i18n-client
+
+The text client of a Leyyo service: the texts of a text server (`@leyyo/i18n-server`) read through
+cache-aside, with the source mode of the service and the changes the server tells of. It knows no
+transport: it reads through a `TextReader` (`@leyyo/i18n-http`), sends through a `TextSender`
+(`@leyyo/i18n-http`, `@leyyo/i18n-broker`) and keeps a shared cache through a `TextSharedCache`
+(`@leyyo/i18n-cache`).
+
+```bash
+npm install @leyyo/i18n-client @leyyo/i18n @leyyo/core
+```
+
+```ts
+import { textClient } from '@leyyo/i18n-client';
+import { httpTextReader } from '@leyyo/i18n-http';
+import { textCacheOf } from '@leyyo/i18n-cache';
+
+textClient.configure({
+  mode: 'server', // or 'app': the service owns its resources and sends them
+  reader: httpTextReader('texts'),
+  cache: textCacheOf('main'), // optional; only the local cache without it
+  variations: () => ({ tenant: [currentTenant()] }), // the dimensions are the application's
+});
+
+await textClient.bundlePlain(['company.project.web-ui'], 'tr');
+await textClient.catalogValues(['company.project.TaskStatus']); // every language
+await textClient.resourcePlain('company.project.Product', ['3425678|03'], 'tr', {
+  device: ['mobile'],
+});
+
+// The global texts of @leyyo/common-i18n, loaded again on a change.
+texts.useRemote(textClient.source(['company.project.web-ui']));
+textClient.onChange(() => texts.loadRemote());
+```
+
+- Every read goes through the local cache, then the shared one, then the server: 10 minutes for a
+  found text, 5 for a missing name, one read per key at a time. The variations of a read are part
+  of its key; plain reads have keys of their own, per language.
+- A change (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker or a webhook) is
+  kept as the read without variations and clears the other variations and languages of it.
+- In the `app` mode resources are never read; `sendResource` sends them through the sender.
+- `@leyyo/i18n-client/testing` gives `clientTextNotifier()`: the server's changes applied to the
+  client of the same process, with no broker or webhook (with `memoryTextReader()` of
+  `@leyyo/i18n-server/testing`, a service tests its texts without a text server).

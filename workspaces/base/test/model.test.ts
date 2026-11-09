@@ -5,8 +5,32 @@ import {
   TextCycleError,
   TextNotFoundError,
   textResolver,
+  textTopics,
   type TextCatalog,
+  type TextCatalogLoader,
+  type TextResource,
 } from '@leyyo/i18n';
+
+/** One value per dimension, as the variations of a read. */
+const variationsOf = (criteria: Record<string, string>): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(criteria).map(([k, v]) => [k, [v]]));
+
+/** A catalog resolved, then its plain texts in a language. */
+const resolveCatalog = async (
+  name: string,
+  language: string,
+  criteria: Record<string, string>,
+  loader: TextCatalogLoader,
+): Promise<Record<string, string>> =>
+  textResolver.plain(await textResolver.catalog(name, variationsOf(criteria), loader), language);
+
+/** A resource resolved, then its plain texts in a language. */
+const resolveResource = (
+  resource: TextResource,
+  language: string,
+  criteria: Record<string, string>,
+): Record<string, string> =>
+  textResolver.plain(textResolver.resource(resource, variationsOf(criteria)), language);
 
 /** A loader over a list of catalogs. */
 const loaderOf =
@@ -95,9 +119,9 @@ describe('[2.1] checks', () => {
     ).toThrow(InvalidTextError);
   });
 
-  it('[2.1.4] the criteria of a read leave out the reserved keys and take the first value', () => {
+  it('[2.1.4] the variations of a read leave out the reserved keys and keep every value', () => {
     expect(
-      textCheck.criteria({
+      textCheck.variations({
         language: 'tr',
         names: ['a'],
         limit: '5',
@@ -105,13 +129,13 @@ describe('[2.1] checks', () => {
         device: 'mobile',
         empty: '',
       }),
-    ).toEqual({ tenant: 'acme', device: 'mobile' });
+    ).toEqual({ tenant: ['acme', 'other'], device: ['mobile'] });
   });
 });
 
 describe('[2.2] resolution', () => {
   it('[2.2.1] inherits, own values and $ref, in a language', async () => {
-    expect(await textResolver.catalog(task.name, 'tr', {}, load)).toEqual({
+    expect(await resolveCatalog(task.name, 'tr', {}, load)).toEqual({
       createdAt: 'Oluşturulma',
       code: 'Görev no',
       id: 'Kimlik',
@@ -119,30 +143,30 @@ describe('[2.2] resolution', () => {
   });
 
   it('[2.2.2] a variation applies when every dimension it names matches; later ones win', async () => {
-    const mobileTr = await textResolver.catalog(
+    const mobileTr = await resolveCatalog(
       task.name,
       'tr',
       { country: 'TR', device: 'mobile' },
       load,
     );
     expect(mobileTr['code']).toBe('Numara');
-    const desktopTr = await textResolver.catalog(
+    const desktopTr = await resolveCatalog(
       task.name,
       'tr',
       { country: 'TR', device: 'desktop' },
       load,
     );
     expect(desktopTr['code']).toBe('Görev no');
-    const onlyCountry = await textResolver.catalog(task.name, 'tr', { country: 'TR' }, load);
+    const onlyCountry = await resolveCatalog(task.name, 'tr', { country: 'TR' }, load);
     expect(onlyCountry['code']).toBe('Görev no');
-    const both = await textResolver.catalog(
+    const both = await resolveCatalog(
       task.name,
       'tr',
       { country: 'AZ', device: 'mobile', tenant: 'acme' },
       load,
     );
     expect(both['code']).toBe('İş no');
-    const azMobile = await textResolver.catalog(
+    const azMobile = await resolveCatalog(
       task.name,
       'az',
       { country: 'AZ', device: 'mobile' },
@@ -153,16 +177,16 @@ describe('[2.2] resolution', () => {
   });
 
   it('[2.2.3] a language falls back to its base language', async () => {
-    expect((await textResolver.catalog(task.name, 'en-GB', {}, load))['code']).toBe('Task no');
+    expect((await resolveCatalog(task.name, 'en-GB', {}, load))['code']).toBe('Task no');
   });
 
   it('[2.2.4] a missing catalog, a missing key of a $ref and a circle are refused', async () => {
-    await expect(textResolver.catalog('company.none', 'tr', {}, load)).rejects.toBeInstanceOf(
+    await expect(resolveCatalog('company.none', 'tr', {}, load)).rejects.toBeInstanceOf(
       TextNotFoundError,
     );
     const broken = { ...task, values: { id: { $ref: 'company.global-ids', key: 'none' } } };
     await expect(
-      textResolver.catalog(task.name, 'tr', {}, loaderOf(systemProperties, ids, broken)),
+      resolveCatalog(task.name, 'tr', {}, loaderOf(systemProperties, ids, broken)),
     ).rejects.toBeInstanceOf(TextNotFoundError);
     const a: TextCatalog = {
       name: 'company.a',
@@ -177,7 +201,7 @@ describe('[2.2] resolution', () => {
       values: {},
     };
     const error: unknown = await textResolver
-      .catalog('company.a', 'tr', {}, loaderOf(a, b))
+      .catalog('company.a', {}, loaderOf(a, b))
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(TextCycleError);
     expect((error as TextCycleError).params['chain']).toBe('company.a → company.b → company.a');
@@ -190,11 +214,37 @@ describe('[2.2] resolution', () => {
       values: { name: { tr: 'Bmw 316 XU', en: 'Bmw 316 XU' } },
       variations: [{ criteria: { device: ['mobile'] }, values: { name: { tr: 'Bmw 316' } } }],
     };
-    expect(textResolver.resource(resource, 'tr', { device: 'mobile' })).toEqual({
+    expect(resolveResource(resource, 'tr', { device: 'mobile' })).toEqual({
       name: 'Bmw 316',
     });
-    expect(textResolver.resource(resource, 'en', { device: 'mobile' })).toEqual({
+    expect(resolveResource(resource, 'en', { device: 'mobile' })).toEqual({
       name: 'Bmw 316 XU',
     });
+  });
+});
+
+describe('[2.3] reads of several values', () => {
+  it('[2.3.1] a catalog resolves in every language; a variation matches any given value', async () => {
+    const doc = await textResolver.catalog(task.name, { device: ['tablet', 'mobile'] }, load);
+    expect(doc['createdAt']).toEqual({ tr: 'Oluşturulma', en: 'Created at' });
+    expect(textResolver.plain(doc, 'tr-TR')).toEqual(
+      await resolveCatalog(task.name, 'tr', { device: 'mobile' }, load),
+    );
+  });
+
+  it('[2.3.2] topics are lowercase kebab-case segments of the name', () => {
+    expect(textTopics.catalog('company.project.Task#properties')).toBe(
+      'i18n.company.project.task.properties.catalogs-changed',
+    );
+    expect(textTopics.catalog('company.project.TaskStatus')).toBe(
+      'i18n.company.project.task-status.catalogs-changed',
+    );
+    expect(textTopics.resource('urn:company:Product')).toBe(
+      'i18n.urn.company.product.resources-changed',
+    );
+    expect(textTopics.bundle('company.project.web-ui')).toBe(
+      'i18n.company.project.web-ui.bundles-changed',
+    );
+    expect(textTopics.putResource).toBe('i18n.put-resource');
   });
 });

@@ -3,7 +3,7 @@ import { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.
 import type {
   TextBundle,
   TextCatalog,
-  TextCriteria,
+  TextVariations,
   TextRef,
   TextResource,
   TextValue,
@@ -33,7 +33,7 @@ interface Subject {
 
 /**
  * Checks catalogs and resources against the model (the text server does it before it keeps
- * them), and the criteria of a read.
+ * them), and the variations of a read.
  */
 export interface TextCheck {
   /**
@@ -52,10 +52,10 @@ export interface TextCheck {
    */
   resource(value: unknown): TextResource;
   /**
-   * The criteria of a read from its query: every key but the reserved ones (`language`, `lang`,
-   * `names`, `limit`, `offset`), the first value of a repeated one.
+   * The variations of a read from its query: every key but the reserved ones (`language`, `lang`,
+   * `names`, `limit`, `offset`), with all its values (`?device=mobile&device=tablet`).
    */
-  criteria(query: Readonly<Record<string, unknown>>): TextCriteria;
+  variations(query: Readonly<Record<string, unknown>>): TextVariations;
 }
 
 class TextCheckImpl implements TextCheck {
@@ -148,15 +148,17 @@ class TextCheckImpl implements TextCheck {
     return { entity, key, values: checked, ...(variations === undefined ? {} : { variations }) };
   }
 
-  criteria(query: Readonly<Record<string, unknown>>): TextCriteria {
-    const out: Record<string, string> = {};
+  variations(query: Readonly<Record<string, unknown>>): TextVariations {
+    const out: Record<string, string[]> = {};
     for (const [key, raw] of Object.entries(query)) {
       if (RESERVED_QUERY.has(key)) {
         continue;
       }
-      const value: unknown = Array.isArray(raw) ? raw[0] : raw;
-      if (typeof value === 'string' && value !== '') {
-        out[key] = value;
+      const values = (Array.isArray(raw) ? (raw as unknown[]) : [raw]).filter(
+        (v): v is string => typeof v === 'string' && v !== '',
+      );
+      if (values.length > 0) {
+        out[key] = [...new Set(values)];
       }
     }
     return out;
