@@ -176,13 +176,13 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 
 | Topic                                | Key          | Data                                            |
 | ------------------------------------ | ------------ | ----------------------------------------------- |
-| `i18n.{catalog}.catalogs-changed`    | catalog name | `{ catalogs: Record<Catalog, TextDoc> }`        |
-| `i18n.{entity}.resources-changed`    | entity       | `{ entity, values: Record<Resource, TextDoc> }` |
-| `i18n.{bundle}.bundles-changed`      | bundle name  | `{ bundle, catalogs: string[] }`                |
+| `{catalog}.i18n-catalog-changed`     | catalog name | `{ catalogs: Record<Catalog, TextDoc> }`        |
+| `{entity}.i18n-resources-changed`    | entity       | `{ entity, values: Record<Resource, TextDoc> }` |
+| `{bundle}.i18n-bundle-changed`       | bundle name  | `{ bundle, catalogs: string[] }`                |
 | `i18n.put-resource` (command, `app`) | entity       | `{ entity, key, values }`                       |
 
 - A name becomes segments: `#` a dot, PascalCase kebab-case
-  (`company.project.Task#properties` → `i18n.company.project.task.properties.catalogs-changed`).
+  (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
   Two names may meet on one topic; the key carries the full name and the client drops the others.
 - The client subscribes to every topic once and counts who wants it: a catalog listened to alone
   and through a bundle is one subscription (the second is passive), its message updates the cache

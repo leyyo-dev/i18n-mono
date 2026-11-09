@@ -234,16 +234,16 @@ describe('[2.3] reads of several values', () => {
 
   it('[2.3.2] topics are lowercase kebab-case segments of the name', () => {
     expect(textTopics.catalog('company.project.Task#properties')).toBe(
-      'i18n.company.project.task.properties.catalogs-changed',
+      'company.project.task.properties.i18n-catalog-changed',
     );
     expect(textTopics.catalog('company.project.TaskStatus')).toBe(
-      'i18n.company.project.task-status.catalogs-changed',
+      'company.project.task-status.i18n-catalog-changed',
     );
     expect(textTopics.resource('urn:company:Product')).toBe(
-      'i18n.urn.company.product.resources-changed',
+      'urn.company.product.i18n-resources-changed',
     );
     expect(textTopics.bundle('company.project.web-ui')).toBe(
-      'i18n.company.project.web-ui.bundles-changed',
+      'company.project.web-ui.i18n-bundle-changed',
     );
     expect(textTopics.putResource).toBe('i18n.put-resource');
   });

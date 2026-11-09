@@ -1,6 +1,9 @@
 import { BaseError, logger } from '@leyyo/core';
 import type { BrokerBase, BrokerMessage, Subscription } from '@leyyo/broker';
 import {
+  BUNDLE_EVENT,
+  CATALOG_EVENT,
+  RESOURCES_EVENT,
   textTopics,
   type TextBundleChange,
   type TextCatalogsChange,
@@ -176,11 +179,11 @@ class TextBrokerImpl implements TextBroker, TextSender {
   }
 
   private async _handle(message: BrokerMessage): Promise<void> {
-    if (message.topic.endsWith('.catalogs-changed')) {
+    if (message.topic.endsWith(`.${CATALOG_EVENT}`)) {
       await this._catalogs(message.data as TextCatalogsChange);
-    } else if (message.topic.endsWith('.resources-changed')) {
+    } else if (message.topic.endsWith(`.${RESOURCES_EVENT}`)) {
       await this._resources(message.data as TextResourcesChange);
-    } else if (message.topic.endsWith('.bundles-changed')) {
+    } else if (message.topic.endsWith(`.${BUNDLE_EVENT}`)) {
       await this._bundle(message.data as TextBundleChange);
     }
   }

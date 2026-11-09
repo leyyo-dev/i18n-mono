@@ -57,13 +57,13 @@ await serveTextPuts('main', textServer);
 
 | Topic                             | Key          | Data                              |
 | --------------------------------- | ------------ | --------------------------------- |
-| `i18n.{catalog}.catalogs-changed` | catalog name | `{ catalogs }`                    |
-| `i18n.{entity}.resources-changed` | entity       | `{ entity, values }`, 100 at most |
-| `i18n.{bundle}.bundles-changed`   | bundle name  | `{ bundle, catalogs }`            |
+| `{catalog}.i18n-catalog-changed`  | catalog name | `{ catalogs }`                    |
+| `{entity}.i18n-resources-changed` | entity       | `{ entity, values }`, 100 at most |
+| `{bundle}.i18n-bundle-changed`    | bundle name  | `{ bundle, catalogs }`            |
 | `i18n.put-resource`               | entity       | the resource a service sends      |
 
 - A name becomes topic segments: `#` a dot, PascalCase kebab-case
-  (`company.project.Task#properties` → `i18n.company.project.task.properties.catalogs-changed`).
+  (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
 - Every change is applied to `textClient` once, then given to each listener; a topic listened to
   twice is one subscription, kept until its last listening stops.
 - Every pod hears every change (a broadcast group, `<service>.i18n-texts.<instance>`).

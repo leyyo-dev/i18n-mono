@@ -36,7 +36,13 @@ export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts'
 export { textCheck, type TextCheck } from './text-check.ts';
 export { textResolver, type TextCatalogLoader, type TextResolver } from './text-resolver.ts';
 export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
-export { textTopics, type TextTopics } from './text-topics.ts';
+export {
+  BUNDLE_EVENT,
+  CATALOG_EVENT,
+  RESOURCES_EVENT,
+  textTopics,
+  type TextTopics,
+} from './text-topics.ts';
 export type {
   TextBundle,
   TextBundleChange,
