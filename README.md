@@ -14,14 +14,12 @@
 
 # @leyyo/i18n-mono
 
-The text server of the Leyyo platform: text catalogs and resources, their contract and the remote text source of services
+The text client of the Leyyo platform: the contract of a text server and how services read, cache and follow its texts
 
 Workspaces (all share one version):
 
-- `workspaces/base`: `@leyyo/i18n`, the models (catalog, bundle, resource, variation), their
-  checks, the resolution and the HTTP contracts (`x-be-component`).
-- `workspaces/server`: `@leyyo/i18n-server`, what an application mounts to be a text server: the
-  stores, the routes and the change notices (`x-be-component`).
+- `workspaces/base`: `@leyyo/i18n`, the produced texts (catalog, bundle, resource), their checks,
+  the languages, the topics and the HTTP contracts (`x-be-component`).
 - `workspaces/client`: `@leyyo/i18n-client`, the text client of a service: source modes,
   cache-aside, changes applied; no transport of its own (`x-be-component`).
 - `workspaces/http`: `@leyyo/i18n-http`, the HTTP channel of the client: reading the server,
@@ -33,7 +31,8 @@ Workspaces (all share one version):
 - `workspaces/broker`: `@leyyo/i18n-broker`, changes over a broker: topics per catalog, entity and
   bundle, the listeners of a service, the publisher of the server (`x-be-component`).
 
-The design and its decisions are in `docs/design.md`.
+The design and its decisions are in `docs/design.md`. The text server itself is built later in
+impala-rd.
 
 ## Commands
 

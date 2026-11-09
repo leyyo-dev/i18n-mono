@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-broker",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Text changes of a Leyyo text server over a broker: topics per catalog, entity and bundle, the listeners of a service and the publisher of the server",
   "keywords": [
     "leyyo",

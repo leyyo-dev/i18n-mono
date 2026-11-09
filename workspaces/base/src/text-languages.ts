@@ -46,17 +46,6 @@ export interface TextLanguagesTool {
    * @throws {LanguageNotEditableError} for a language that is not editable.
    */
   write(value: TextValue, settings: TextLanguages, subject: TextSubject, path: string): TextValue;
-  /**
-   * The languages of a variation's text, checked; nothing is filled.
-   * @throws {UnknownLanguageError} for a language that is not a code of ISO 639-1.
-   * @throws {LanguageNotEditableError} for a language that is not editable.
-   */
-  checkVariation(
-    value: Readonly<Partial<Record<string, string>>>,
-    settings: TextLanguages,
-    subject: TextSubject,
-    path: string,
-  ): void;
   /** Only the published languages of every text. */
   publish(doc: TextDoc, settings: TextLanguages): TextDoc;
 }
@@ -153,7 +142,7 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
   }
 
   write(value: TextValue, settings: TextLanguages, subject: TextSubject, path: string): TextValue {
-    this.checkVariation(value, settings, subject, path);
+    this._check(value, settings, subject, path);
     if (value[settings.default] !== undefined) {
       return value;
     }
@@ -162,8 +151,9 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     return text === undefined ? value : { ...value, [settings.default]: text };
   }
 
-  checkVariation(
-    value: Readonly<Partial<Record<string, string>>>,
+  /** The languages of a text: known and editable. */
+  private _check(
+    value: Readonly<Record<string, string>>,
     settings: TextLanguages,
     subject: TextSubject,
     path: string,

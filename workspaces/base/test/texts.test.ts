@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   InvalidTextError,
+  LanguageNotEditableError,
   TextCatalogTypeItems,
-  TextCycleError,
   TextNotFoundError,
+  TextSourceModeItems,
+  UnknownLanguageError,
 } from '@leyyo/i18n';
 import en from '../src/assets/i18n/en.json' with { type: 'json' };
 
@@ -15,10 +17,18 @@ describe('[3.1] en texts', () => {
     for (const value of TextCatalogTypeItems) {
       expect(texts['leyyo.i18n.TextCatalogType']?.[value], value).toBeTypeOf('string');
     }
+    for (const value of TextSourceModeItems) {
+      expect(texts['leyyo.i18n.TextSourceMode']?.[value], value).toBeTypeOf('string');
+    }
   });
 
   it('[3.1.2] every error class has a text', () => {
-    for (const cls of [InvalidTextError, TextCycleError, TextNotFoundError]) {
+    for (const cls of [
+      InvalidTextError,
+      LanguageNotEditableError,
+      TextNotFoundError,
+      UnknownLanguageError,
+    ]) {
       expect(texts['leyyo.i18n.error']?.[cls.name], cls.name).toBeTypeOf('string');
     }
   });

@@ -11,7 +11,6 @@ import {
   type TextResourcesChange,
   type TextSourceMode,
   type TextValue,
-  type TextVariation,
   type TextVariations,
 } from '@leyyo/i18n';
 import type { TextQuery, TextReader, TextSender } from './channels.ts';
@@ -132,7 +131,6 @@ export interface TextClient {
     entity: string,
     key: string,
     values: Readonly<Record<string, TextValue>>,
-    variations?: readonly TextVariation[],
   ): Promise<void>;
   /**
    * The bundles as a text source of `@leyyo/common-i18n`, without variations:
@@ -275,7 +273,6 @@ class TextClientImpl implements TextClient {
     entity: string,
     key: string,
     values: Readonly<Record<string, TextValue>>,
-    variations?: readonly TextVariation[],
   ): Promise<void> {
     this._mode('app', 'sendResource');
     const sender = this._setup().sender;
@@ -285,7 +282,7 @@ class TextClientImpl implements TextClient {
         fix: "Give a sender: textClient.configure({ mode: 'app', reader, sender: httpTextSender('texts') }).",
       });
     }
-    await sender.send({ entity, key, values, ...(variations === undefined ? {} : { variations }) });
+    await sender.send({ entity, key, values });
   }
 
   source(bundles: readonly string[], options: TextSourceOptions = {}): RemoteTextSource {

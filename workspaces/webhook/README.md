@@ -51,7 +51,7 @@ textWebhookApi({
 
 // The text server: one notifier per service, with what it wants.
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
-textServer.notify(
+server.notify(
   webhookTextNotifier({
     client: 'orders',
     bundles: ['company.orders.web-ui'],

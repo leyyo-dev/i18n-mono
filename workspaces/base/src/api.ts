@@ -59,13 +59,15 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
 }
 
 /**
- * Reads texts resolved for the variations of the read: every query key but the reserved
+ * Reads texts as the text server produced them for the variations of the read (it applies them,
+ * leyyo only sends them): every query key but the reserved
  * `language`, `lang`, `names`, `limit`, `offset`, with all its values. Without a language in the
  * path a text comes in every published language (`TextDoc`), with one as a plain text
  * (`TextPlain`): a language that is not published is read as its alias or the default, never an
  * error, and a text missing in it falls back to the default. A name or key that does not exist is
  * left out of the answer. A service reads it through
- * `@leyyo/i18n-http`; a text server serves it with `@leyyo/i18n-server`.
+ * `@leyyo/i18n-http`; a text server serves it (impala-rd's later; the reference of
+ * leyyo/playbook-mono until then).
  */
 @HttpApi('/leyyo/texts')
 export class TextReadApi {
@@ -246,9 +248,7 @@ export class CatalogPath {
 export class PutCatalogInput {
   @Path() @Field('text') name!: string;
   @Body() @Field('text') type!: string;
-  @Body() @Field('List<text> | undefined') inherits?: string[];
   @Body() @Field('unknown') values!: unknown;
-  @Body() @Field('unknown') variations?: unknown;
   /** Who wrote it, for the log. */
   @Body() @Field('text | undefined') by?: string;
 }
@@ -310,7 +310,6 @@ export class PutResourceInput {
   @Path() @Field('text') entity!: string;
   @Path() @Field('text') key!: string;
   @Body() @Field('unknown') values!: unknown;
-  @Body() @Field('unknown') variations?: unknown;
   /** Who wrote it, for the log. */
   @Body() @Field('text | undefined') by?: string;
 }

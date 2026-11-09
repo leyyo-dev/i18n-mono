@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-webhook",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Text changes of a Leyyo text server over webhooks: the routes of a service and the notifier of the server",
   "keywords": [
     "leyyo",
@@ -77,7 +77,6 @@
     "@leyyo/i18n-client": "*",
     "@leyyo/server-node": "^4.1.44",
     "@leyyo/http-fetch": "^4.1.22",
-    "@leyyo/i18n-server": "*",
     "@leyyo/i18n-http": "*"
   },
   "peerDependenciesMeta": {

@@ -53,21 +53,22 @@ class BrokerTextNotifier implements TextNotifier {
 
 /**
  * A notifier of the text server over a broker of `@leyyo/broker`:
- * `textServer.notify(brokerTextNotifier('main'))`. A catalog goes on its own topic, resources at
+ * `server.notify(brokerTextNotifier('main'))` on a text server (impala-rd's, or the reference of
+ * leyyo/playbook-mono). A catalog goes on its own topic, resources at
  * most 100 per message.
  */
 export function brokerTextNotifier(ref: BrokerBase | string = 'main'): TextNotifier {
   return new BrokerTextNotifier(ref);
 }
 
-/** What `serveTextPuts` writes the resources to: `textServer` of `@leyyo/i18n-server`. */
+/** What `serveTextPuts` writes the resources to: the store of a text server. */
 export interface TextPutTarget {
   putResource(value: unknown, by?: string): Promise<unknown>;
 }
 
 /**
  * Takes the resources services send over the broker (`i18n.put-resource`) and writes them, checked,
- * with the target: `await serveTextPuts('main', textServer)`. A resource that breaks the model is
+ * with the target: `await serveTextPuts('main', store)`. A resource that breaks the model is
  * logged and dropped, never tried again.
  */
 export function serveTextPuts(

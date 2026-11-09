@@ -22,7 +22,6 @@ class HttpTextSender implements TextSender {
       `/leyyo/text-resources/${encodeURIComponent(resource.entity)}/${encodeURIComponent(resource.key)}`,
       {
         values: resource.values,
-        ...(resource.variations === undefined ? {} : { variations: resource.variations }),
         ...(by === undefined ? {} : { by }),
       },
       { headers: await textHttpAuth.resolve(this._options.headers) },

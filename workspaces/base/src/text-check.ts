@@ -1,14 +1,6 @@
 import { InvalidTextError } from './errors.ts';
 import { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
-import type {
-  TextBundle,
-  TextCatalog,
-  TextVariations,
-  TextRef,
-  TextResource,
-  TextValue,
-  TextVariation,
-} from './types.ts';
+import type { TextBundle, TextCatalog, TextVariations, TextResource, TextValue } from './types.ts';
 
 /** Keys a read never takes as criteria: the language and the paging of a list. */
 const RESERVED_QUERY: ReadonlySet<string> = new Set([
@@ -18,8 +10,6 @@ const RESERVED_QUERY: ReadonlySet<string> = new Set([
   'limit',
   'offset',
 ]);
-/** Keys a variation never has as criteria: the language is its own parameter. */
-const RESERVED_CRITERIA: ReadonlySet<string> = new Set(['language', 'lang']);
 /** A catalog name: an FQN, a part after `#` (`company.project.Task#properties`). */
 const CATALOG_NAME = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+(#[a-z][a-z0-9-]*)?$/;
 /** A language code: `tr`, `en`, `tr-TR`, `zh-Hant`. */
@@ -32,8 +22,8 @@ interface Subject {
 }
 
 /**
- * Checks catalogs and resources against the model (the text server does it before it keeps
- * them), and the variations of a read.
+ * Checks catalogs and resources as the text server produced them (a store of them, such as a
+ * reference server, does it before it keeps them), and reads the variations of a query.
  */
 export interface TextCheck {
   /**
@@ -70,33 +60,8 @@ class TextCheckImpl implements TextCheck {
     if (!(TextCatalogTypeItems as readonly unknown[]).includes(type)) {
       this._fail(subject, 'type', `one of ${TextCatalogTypeItems.join(', ')}`);
     }
-    const inherits = body['inherits'];
-    if (inherits !== undefined) {
-      if (!Array.isArray(inherits)) {
-        this._fail(subject, 'inherits', 'a list of catalog names');
-      }
-      inherits.forEach((i: unknown, index) => {
-        if (typeof i !== 'string' || !CATALOG_NAME.test(i)) {
-          this._fail(subject, `inherits[${String(index)}]`, 'a catalog name');
-        }
-      });
-    }
-    const values = this._object(body['values'], subject, 'values');
-    const checked: Record<string, TextValue | TextRef> = {};
-    for (const [key, text] of Object.entries(values)) {
-      const path = `values.${key}`;
-      const entry = this._object(text, subject, path);
-      checked[key] =
-        '$ref' in entry ? this._ref(entry, subject, path) : this._value(entry, subject, path);
-    }
-    const variations = this._variations(body['variations'], subject);
-    return {
-      name,
-      type: type as TextCatalogType,
-      ...(inherits === undefined ? {} : { inherits: inherits as string[] }),
-      values: checked,
-      ...(variations === undefined ? {} : { variations }),
-    };
+    this._produced(body, subject);
+    return { name, type: type as TextCatalogType, values: this._values(body, subject) };
   }
 
   bundle(value: unknown): TextBundle {
@@ -129,23 +94,13 @@ class TextCheckImpl implements TextCheck {
     if (key === '') {
       this._fail(subject, 'key', "the record's key, not empty");
     }
-    for (const field of ['type', 'inherits', 'name']) {
+    for (const field of ['type', 'name']) {
       if (field in body) {
-        this._fail(subject, field, 'a resource has no type, no inherits and no name');
+        this._fail(subject, field, 'a resource has no type and no name');
       }
     }
-    const values = this._object(body['values'], subject, 'values');
-    const checked: Record<string, TextValue> = {};
-    for (const [field, text] of Object.entries(values)) {
-      const path = `values.${field}`;
-      const entry = this._object(text, subject, path);
-      if ('$ref' in entry) {
-        this._fail(subject, path, 'a resource takes no $ref');
-      }
-      checked[field] = this._value(entry, subject, path);
-    }
-    const variations = this._variations(body['variations'], subject);
-    return { entity, key, values: checked, ...(variations === undefined ? {} : { variations }) };
+    this._produced(body, subject);
+    return { entity, key, values: this._values(body, subject) };
   }
 
   variations(query: Readonly<Record<string, unknown>>): TextVariations {
@@ -164,45 +119,28 @@ class TextCheckImpl implements TextCheck {
     return out;
   }
 
-  /** The variations, checked; `undefined` when there are none. */
-  private _variations(value: unknown, subject: Subject): TextVariation[] | undefined {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (!Array.isArray(value)) {
-      this._fail(subject, 'variations', 'a list of variations');
-    }
-    return value.map((v: unknown, index) => {
-      const path = `variations[${String(index)}]`;
-      const variation = this._object(v, subject, path);
-      const criteria = this._object(variation['criteria'], subject, `${path}.criteria`);
-      const checkedCriteria: Record<string, string[]> = {};
-      for (const [dimension, list] of Object.entries(criteria)) {
-        const at = `${path}.criteria.${dimension}`;
-        if (RESERVED_CRITERIA.has(dimension)) {
-          this._fail(subject, at, 'the language is never a criterion');
-        }
-        if (
-          !Array.isArray(list) ||
-          list.length === 0 ||
-          !list.every((i) => typeof i === 'string')
-        ) {
-          this._fail(subject, at, 'a list of values, not empty');
-        }
-        checkedCriteria[dimension] = list;
+  /** Refuses what only the text server works with: texts are given as it produced them. */
+  private _produced(body: Record<string, unknown>, subject: Subject): void {
+    for (const field of ['inherits', 'variations']) {
+      if (field in body) {
+        this._fail(subject, field, 'texts come as the text server produced them, without ' + field);
       }
-      const values = this._object(variation['values'], subject, `${path}.values`);
-      const checkedValues: Record<string, Partial<Record<string, string>>> = {};
-      for (const [key, text] of Object.entries(values)) {
-        const at = `${path}.values.${key}`;
-        const entry = this._object(text, subject, at);
-        if ('$ref' in entry) {
-          this._fail(subject, at, 'a variation takes no $ref');
-        }
-        checkedValues[key] = this._value(entry, subject, at);
+    }
+  }
+
+  /** The values: each a text in its languages. */
+  private _values(body: Record<string, unknown>, subject: Subject): Record<string, TextValue> {
+    const values = this._object(body['values'], subject, 'values');
+    const checked: Record<string, TextValue> = {};
+    for (const [key, text] of Object.entries(values)) {
+      const path = `values.${key}`;
+      const entry = this._object(text, subject, path);
+      if ('$ref' in entry) {
+        this._fail(subject, path, 'texts come as the text server produced them, without $ref');
       }
-      return { criteria: checkedCriteria, values: checkedValues };
-    });
+      checked[key] = this._value(entry, subject, path);
+    }
+    return checked;
   }
 
   /** A text in its languages: language codes to strings, at least one. */
@@ -220,19 +158,6 @@ class TextCheckImpl implements TextCheck {
       }
     }
     return entry as TextValue;
-  }
-
-  /** A `{ $ref, key }` to a key of another catalog. */
-  private _ref(entry: Record<string, unknown>, subject: Subject, path: string): TextRef {
-    const ref = entry['$ref'];
-    const key = entry['key'];
-    if (typeof ref !== 'string' || !CATALOG_NAME.test(ref)) {
-      this._fail(subject, `${path}.$ref`, 'a catalog name');
-    }
-    if (typeof key !== 'string' || key === '') {
-      this._fail(subject, `${path}.key`, 'the key of the text in that catalog');
-    }
-    return { $ref: ref, key };
   }
 
   private _object(value: unknown, subject: Subject, path: string): Record<string, unknown> {

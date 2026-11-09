@@ -1,44 +1,37 @@
 # Design
 
-The text server of the Leyyo platform: where the texts that change after a deploy live, and how
-services read them. Decided with the user on 2026-11-09 (roadmap item [16] of leyyo/common-mono).
+The text client of the Leyyo platform: how services read the texts that change after a deploy,
+keep them current and send their own. Decided with the user on 2026-11-09 (roadmap item [16] of
+leyyo/common-mono); on 2026-11-10 the user took the text server itself out of leyyo.
 
 ## 1. What this repository holds
 
-Only components; an application that runs the text server is written elsewhere (an example in
-leyyo/playbook-mono).
+Leyyo knows the texts only as the text server produced them. The text server (catalogs written
+with shared parts, references and variations, their resolution, their store) is built later in
+impala-rd (`~/projects/impala-rd/i18n.md`); until then leyyo/playbook-mono may stand in for it
+with produced texts only. Here are only the contract it serves and the side of the services:
 
-| Package              | What it is                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@leyyo/i18n`        | the models (catalog, resource, variation), their checks, the resolution and the HTTP contract                                              |
-| `@leyyo/i18n-server` | what an application mounts to be a text server: the stores and the routes of the contract                                                  |
-| `@leyyo/i18n-http`   | the client of a service (modes, cache, the `RemoteTextSource` of `@leyyo/common-i18n`), the webhook routes and the server's webhook sender |
-| `@leyyo/i18n-broker` | change messages over a broker: the server's publisher, the client's listeners, resources sent by a service                                 |
+| Package               | What it is                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `@leyyo/i18n`         | the produced texts (catalog, bundle, resource), their checks, languages, topics and the HTTP contract |
+| `@leyyo/i18n-client`  | the client of a service: modes, cache-aside, changes applied, a source of `@leyyo/common-i18n`        |
+| `@leyyo/i18n-http`    | the HTTP channel of the client: reading the server, sending resources, request headers                |
+| `@leyyo/i18n-cache`   | the shared cache of the client over `@leyyo/cache`                                                    |
+| `@leyyo/i18n-webhook` | changes over webhooks: the routes of a service, the notifier of a server (`/notifier`)                |
+| `@leyyo/i18n-broker`  | changes over a broker: the listeners of a service, the publisher of a server (`/server`)              |
 
-The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `txt` rule, roots
-such as `leyyo.entity.error`); the text server holds the texts of applications. An outside
-application fills it; a later `leyyo` command may write the catalogs of a project's code as JSON
-for someone to add.
+Each package needs only what its channel needs; the client depends on `@leyyo/core` and
+`@leyyo/i18n` only. `@leyyo/i18n-server` (versions up to 0.1.5) is no longer made.
 
-## 2. Two kinds of texts
+The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `txt` rule).
+
+## 2. The produced texts
 
 - **Catalogs** hold the texts of a model or a project, a few per model: services load them whole.
-- **Resources** hold the text fields of single records (the names of 100,000 products): like a
-  table, read record by record, never loaded whole.
-
-Every text value is a map of languages: `Record<LanguageCode, string>`.
-
-### 2.1 Catalog
-
-```ts
-interface TextCatalog {
-  name: string;
-  type: 'enum' | 'errors' | 'entity' | 'properties' | 'actions' | 'catalog';
-  inherits?: string[];
-  values: Record<string, Record<LanguageCode, string> | { $ref: string; key: string }>;
-  variations?: TextVariation[];
-}
-```
+  `{ name, type, values }`, every value a text in its languages (`Record<LanguageCode, string>`).
+- **Resources** hold the text fields of single records (the names of 100,000 products), read
+  record by record: `{ entity, key, values }`; the key is the company's, leyyo never parses it.
+- **Bundles** name the catalogs an application reads together: `{ name, catalogs }`.
 
 | Type         | Name                        | Example                           | Keys                         |
 | ------------ | --------------------------- | --------------------------------- | ---------------------------- |
@@ -49,67 +42,16 @@ interface TextCatalog {
 | `actions`    | `{entity FQN}#actions`      | `company.project.Task#actions`    | action names                 |
 | `catalog`    | the project's FQN           | `company.project`                 | the project's own texts (UI) |
 
-- `#` separates a model's FQN from its part; an FQN never holds `#`.
-- Shared catalogs are catalogs like any other (`company.global-system-properties`).
-- `inherits` takes every key of the listed catalogs, in order, a later one over an earlier one;
-  the catalog's own `values` win over all of them.
-- `{ $ref, key }` takes one key of another catalog, under another name
-  (`id: { $ref: 'company.global-ids', key: 'uuid' }`).
-- A cycle of `inherits` or `$ref`, or a catalog they name that does not exist, is refused.
-- When a catalog changes, every catalog that inherits it or refers to it changes too.
+`inherits`, `$ref` and `variations` are refused by the checks: how the server made a text is its
+own business.
 
-### 2.2 Resource
+## 3. Variations
 
-```ts
-interface TextResource {
-  entity: string; // the entity's FQN (or a URN)
-  key: string; // '3425678|03'; its format is the company's, leyyo never parses it
-  values: Record<string, Record<LanguageCode, string>>;
-  variations?: TextVariation[];
-}
-```
-
-- A resource is one by `(entity, key)`. It has no `type`, no `inherits` and no `$ref`.
-- It is read by `entity` and `key`, or a page of an entity (`limit`, `offset`; the `pag` rule).
-
-### 2.3 Variation
-
-```ts
-interface TextVariation {
-  criteria: Record<string, string[]>; // { country: ['TR', 'AZ'], device: ['mobile'] }
-  values: Record<string, Partial<Record<LanguageCode, string>>>;
-}
-```
-
-- They make one text server serve many customers and contexts without code: a text of one
-  customer (`tenant: ['acme']`), an error message of another, a wording of a country
-  (`country: ['AZ']`), a link on Android (`os: ['android']`). The criteria keys are free; the
-  server only matches them.
-- The dimensions belong to the application: no package knows one or has a default. A service
-  gives its criteria itself, from wherever it keeps them (its context fields, the request, a
-  setting): a function at setup, or the criteria of one read; `@leyyo/i18n-http` only sends them
-  and keeps the resolved texts apart per language and criteria.
-- The criteria of a read come in its query (`?country=TR&device=mobile`); `lang` and `language`
-  are never criteria (the language is its own parameter).
-- A variation applies when every key of its criteria is in the read and its value is in the list:
-  AND across keys, OR within a list. A key the read does not give leaves the variation out.
-- Applying variations merges them over the resolved values, language by language, in the order
-  of the list (a later one wins). Their values are plain texts: no `$ref`, no `inherits`.
-- Catalogs and resources both have variations (a product name shorter on mobile).
-- Not to be mixed with the key variants of `@leyyo/common-i18n` (`mark#hint`): those are keys of
-  their own, not texts chosen by criteria.
-
-## 3. Resolution
-
-For a language and criteria, a catalog is resolved in this order:
-
-1. the keys of its `inherits`, each resolved first, in order;
-2. its own `values`, each `$ref` replaced by the text it names;
-3. its variations that match the criteria, in order.
-
-The result is one text per key in that language: `{ key: text }`, the root format of
-`@leyyo/common-i18n`, so `texts.find('company.project.Task#properties', 'code')` reads it. A
-language falls back to its base language (`tr-TR` → `tr`), as in `@leyyo/common-i18n`.
+The variations of a read (`?tenant=acme&device=mobile&device=tablet`) belong to the application:
+no package knows a dimension or has a default. A service gives them (a function at setup, or the
+variations of one read); the client only sends them in the query and keeps the answers apart per
+variations in its cache; the text server applies them. `lang`, `language`, `names`, `limit` and
+`offset` are never dimensions.
 
 ## 4. Reads
 
@@ -126,14 +68,12 @@ language or one:
 | `POST /leyyo/texts/{language}/resources/…/pick` | `Record<Resource, TextPlain>`            |
 | `GET /leyyo/texts/resources/{entity}`           | a page of `{ key, values: TextDoc }`     |
 
-- `TextDoc` is `Record<key, Record<LanguageCode, string>>`, resolved (`inherits`, `$ref`,
-  variations); `TextPlain` is `Record<key, string>` of one language.
+- `TextDoc` is `Record<key, Record<LanguageCode, string>>`, as the server produced it for the
+  variations of the read; `TextPlain` is `Record<key, string>` of one language.
 - The bundles of a read are flattened: a catalog in two of them comes once. A name that does not
   exist is left out of the answer (the client caches it as missing).
-- The variations of a read are every query key but the reserved ones (`language`, `lang`, `names`,
-  `limit`, `offset`), with all their values: `?device=mobile&device=tablet` is
-  `{ device: ['mobile', 'tablet'] }`. A variation applies when every key of its criteria is given
-  and its list holds one of the given values.
+- The variations of a read are every query key but the reserved ones, with all their values
+  (section 3).
 
 ## 5. Services: the client
 
@@ -163,8 +103,8 @@ catalog (or a resource) is listed under it, so a change clears them all.
 
 The server tells of every change; a service hears it by broker or by webhook:
 
-- A catalog's change is a change of every catalog that takes from it (`inherits`, `$ref`).
-- What is sent is resolved without variations (the server does not know the reader's criteria):
+- A server whose catalogs take from each other tells of every catalog a change reaches.
+- What is sent is produced without variations (the server does not know the reader's criteria):
   the client keeps it as the entry without variations and drops the others of that catalog, which
   are read again on their next use.
 - A removed catalog or resource is sent as `{}`.
@@ -222,7 +162,8 @@ with several pods the client needs a shared cache or a broker.
 
 Decided 2026-11-09 (roadmap item [18] of leyyo/common-mono). A language is a code of ISO 639-1
 (`LanguageCode` of `@leyyo/core`, 183 codes); regions and scripts (`pt-BR`, `zh-Hant`) come in a
-later phase. The application sets them at start: `textServer.useLanguages(settings)`.
+later phase. A text server sets them at start; `textLanguages` of `@leyyo/i18n` checks and applies
+them.
 
 | Setting       | Rule                                                | Where it acts                                  |
 | ------------- | --------------------------------------------------- | ---------------------------------------------- |
@@ -234,7 +175,7 @@ later phase. The application sets them at start: `textServer.useLanguages(settin
 - Settings that break these rules stop the start (`leyyo.i18n.languages.*`). Without settings
   every code is taken and English is the default.
 - A write refuses an unknown language (`UnknownLanguageError`) and a known one that is not
-  editable (`LanguageNotEditableError`), both 422, in values and variations alike.
+  editable (`LanguageNotEditableError`), both 422.
 - The default always has a text: a write without it takes the first filled language, in the
   order of `editable`. So a read missing a language falls back to the default.
 - A read never fails on its language (path, query or header): a published one is itself (`tr-TR`
@@ -245,6 +186,7 @@ later phase. The application sets them at start: `textServer.useLanguages(settin
 
 ## 7. Open
 
+- The text server itself: in impala-rd, later (the user, 2026-11-10; `~/projects/impala-rd/i18n.md`).
 - Regions and scripts (`pt-BR`, `zh-Hant`) in the language codes: postponed by the user on
   2026-11-09.
 - Filtering on the broker (routing keys, subjects, filter policies) instead of the client, once

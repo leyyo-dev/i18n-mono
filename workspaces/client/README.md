@@ -25,7 +25,7 @@
 
 # @leyyo/i18n-client
 
-The text client of a Leyyo service: the texts of a text server (`@leyyo/i18n-server`) read through
+The text client of a Leyyo service: the texts of a text server read through
 cache-aside, with the source mode of the service and the changes the server tells of. It knows no
 transport: it reads through a `TextReader` (`@leyyo/i18n-http`), sends through a `TextSender`
 (`@leyyo/i18n-http`, `@leyyo/i18n-broker`) and keeps a shared cache through a `TextSharedCache`
@@ -44,7 +44,7 @@ textClient.configure({
   mode: 'server', // or 'app': the service owns its resources and sends them
   reader: httpTextReader('texts'),
   cache: textCacheOf('main'), // optional; only the local cache without it
-  variations: () => ({ tenant: [currentTenant()] }), // the dimensions are the application's
+  variations: () => ({ tenant: [currentTenant()] }), // sent in the query; the server applies them
 });
 
 await textClient.bundlePlain(['company.project.web-ui'], 'tr');
@@ -70,5 +70,4 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
   keeps its name.
 - In the `app` mode resources are never read; `sendResource` sends them through the sender.
 - `@leyyo/i18n-client/testing` gives `clientTextNotifier()`: the server's changes applied to the
-  client of the same process, with no broker or webhook (with `memoryTextReader()` of
-  `@leyyo/i18n-server/testing`, a service tests its texts without a text server).
+  client of the same process, with no broker or webhook.

@@ -1,8 +1,9 @@
 import { ErrorDef, NotFoundError, UnprocessableContentError } from '@leyyo/core';
 
 /**
- * A catalog or a resource that breaks the model: a missing or wrong field, a reserved criteria
- * key, a `$ref` without its key. `kind` is `catalog` or `resource`; `path` names the field.
+ * A catalog or a resource that breaks the model: a missing or wrong field, or a part only the
+ * text server works with (`inherits`, `$ref`, `variations`). `kind` is `catalog` or `resource`;
+ * `path` names the field.
  */
 @ErrorDef({
   message: 'The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}',
@@ -10,14 +11,7 @@ import { ErrorDef, NotFoundError, UnprocessableContentError } from '@leyyo/core'
 })
 export class InvalidTextError extends UnprocessableContentError {}
 
-/** Catalogs that take from each other in a circle, through `inherits` or `$ref`. */
-@ErrorDef({
-  message: 'Text catalogs take from each other in a circle: {{chain}}',
-  fqn: 'leyyo.i18n.TextCycleError',
-})
-export class TextCycleError extends UnprocessableContentError {}
-
-/** A catalog, a bundle, a resource or a referred text that does not exist; `kind` says which. */
+/** A catalog, a bundle or a resource that does not exist; `kind` says which. */
 @ErrorDef({
   message: 'The text {{kind}} {{name}} does not exist',
   fqn: 'leyyo.i18n.TextNotFoundError',

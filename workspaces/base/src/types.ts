@@ -7,34 +7,17 @@ import type { TextCatalogType } from './text-catalog-type.ts';
  */
 export type TextValue = Readonly<Record<string, string>>;
 
-/** A text taken from another catalog, under another key: `{ $ref: 'company.global-ids', key: 'uuid' }`. */
-export interface TextRef {
-  readonly $ref: string;
-  readonly key: string;
-}
-
 /**
- * Texts that replace others when the criteria of a read match: every key of `criteria` is given by
- * the read with a value in its list. Its values hold only the languages that change.
- */
-export interface TextVariation {
-  readonly criteria: Readonly<Record<string, readonly string[]>>;
-  readonly values: Readonly<Record<string, Readonly<Partial<Record<string, string>>>>>;
-}
-
-/**
- * The texts of a model or a project, loaded whole by services: an enum
- * (`company.project.TaskStatus`), a project's errors (`company.project#errors`), an entity's
+ * The texts of a model or a project as the text server produced them, loaded whole by services: an
+ * enum (`company.project.TaskStatus`), a project's errors (`company.project#errors`), an entity's
  * parts (`company.project.Task#meta`, `#properties`, `#actions`) or a project's own texts
- * (`company.project`).
+ * (`company.project`). How the server makes them (shared catalogs, references, variations) is its
+ * own business, not leyyo's.
  */
 export interface TextCatalog {
   readonly name: string;
   readonly type: TextCatalogType;
-  /** Catalogs whose keys it takes, in order; a later one wins, its own values win over all. */
-  readonly inherits?: readonly string[];
-  readonly values: Readonly<Record<string, TextValue | TextRef>>;
-  readonly variations?: readonly TextVariation[];
+  readonly values: Readonly<Record<string, TextValue>>;
 }
 
 /**
@@ -47,7 +30,6 @@ export interface TextResource {
   readonly entity: string;
   readonly key: string;
   readonly values: Readonly<Record<string, TextValue>>;
-  readonly variations?: readonly TextVariation[];
 }
 
 /**
@@ -61,7 +43,8 @@ export interface TextBundle {
 
 /**
  * The variations of a read: the values given per dimension, e.g.
- * `{ tenant: ['acme'], device: ['mobile', 'tablet'] }`. The dimensions belong to the application.
+ * `{ tenant: ['acme'], device: ['mobile', 'tablet'] }`. The dimensions belong to the application;
+ * the client sends them in the query and the text server applies them.
  */
 export type TextVariations = Readonly<Record<string, readonly string[]>>;
 
@@ -110,12 +93,11 @@ export interface TextResourcePut {
   readonly entity: string;
   readonly key: string;
   readonly values: Readonly<Record<string, TextValue>>;
-  readonly variations?: readonly TextVariation[];
 }
 
 /**
  * Tells of the changes of a text server: over a broker (`@leyyo/i18n-broker`) or a webhook
- * (`@leyyo/i18n-http`). `textServer.notify(notifier)` adds one.
+ * (`@leyyo/i18n-webhook`); a text server calls its notifiers on every change.
  */
 export interface TextNotifier {
   /** For the logs. */

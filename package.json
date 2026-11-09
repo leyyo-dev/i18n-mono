@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-mono",
-  "description": "The text server of the Leyyo platform: text catalogs and resources, their contract and the remote text source of services",
+  "description": "The text client of the Leyyo platform: the contract of a text server and how services read, cache and follow its texts",
   "private": true,
   "keywords": [
     "leyyo",
@@ -23,7 +23,6 @@
   "type": "module",
   "workspaces": [
     "workspaces/base",
-    "workspaces/server",
     "workspaces/client",
     "workspaces/http",
     "workspaces/cache",

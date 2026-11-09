@@ -49,10 +49,10 @@ await channel.listenCatalogs(['company.global-ids'], (catalogs) => { ... });
 await channel.listenResources(['company.orders.Product'], (entity, values) => { ... });
 textClient.configure({ mode: 'app', reader, sender: brokerTextSender('main') });
 
-// The text server.
+// A text server (impala-rd's later).
 import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
-textServer.notify(brokerTextNotifier('main'));
-await serveTextPuts('main', textServer);
+server.notify(brokerTextNotifier('main'));
+await serveTextPuts('main', store);
 ```
 
 | Topic                             | Key          | Data                              |

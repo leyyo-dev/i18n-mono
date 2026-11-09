@@ -1,27 +1,143 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { config, provider, testResets, type ConfigSource } from '@leyyo/core';
+import {
+  config,
+  Fqn,
+  provider,
+  testResets,
+  type ConfigSource,
+  type HandlerContext,
+} from '@leyyo/core';
 import { HttpClient } from '@leyyo/http';
 import { FetchProvider } from '@leyyo/http-fetch';
-import type { TextCatalogsChange } from '@leyyo/i18n';
+import {
+  textCheck,
+  TextReadApi,
+  textResolver,
+  TextResourceApi,
+  type LanguageNamesQuery,
+  type NamesQuery,
+  type PickTextsInput,
+  type PutResourceInput,
+  type TextCatalogsChange,
+  type TextDoc,
+  type TextLanguageMap,
+  type TextPlain,
+  type TextResource,
+} from '@leyyo/i18n';
 import { textClient } from '@leyyo/i18n-client';
 import { httpTextReader, httpTextSender, textHttpAuth } from '@leyyo/i18n-http';
-import { textServer, textServerApi } from '@leyyo/i18n-server';
 import { textWebhookApi } from '@leyyo/i18n-webhook';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
-import { httpServer } from '@leyyo/server';
+import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
 
 const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
 const heard: TextCatalogsChange[] = [];
 
-// One process plays both: the text server and a service with its webhook.
+// Routes under /leyyo/ need an FQN in Leyyo's scope.
+// The texts of a small text server, as it produced them; `tenant=acme` gets its own wording.
+const catalogs = new Map<string, TextDoc>([
+  ['company.p.Task#properties', { code: { tr: 'Görev no', en: 'Task no' } }],
+]);
+const bundles = new Map<string, readonly string[]>([
+  ['company.p.web', ['company.p.Task#properties']],
+]);
+const resources = new Map<string, TextDoc>();
+
+const docsOf = (
+  names: readonly string[],
+  ctx: HandlerContext | undefined,
+): Record<string, TextDoc> => {
+  const variations = textCheck.variations(ctx?.find(HTTP_REQUEST)?.query ?? {});
+  const out: Record<string, TextDoc> = {};
+  for (const name of names) {
+    const doc = catalogs.get(name);
+    if (doc !== undefined) {
+      out[name] =
+        variations['tenant']?.includes('acme') === true ? { ...doc, code: { tr: 'İş no' } } : doc;
+    }
+  }
+  return out;
+};
+
+const plainOf = (docs: Record<string, TextDoc>, language: string): Record<string, TextPlain> =>
+  Object.fromEntries(
+    Object.entries(docs).map(([n, d]) => [n, textResolver.plain(d, language, 'en')]),
+  );
+
+@Fqn('leyyo.i18n.test.ReadController')
+@Controller()
+class ReadController extends TextReadApi {
+  override languages(): Promise<TextLanguageMap> {
+    return Promise.resolve({ publishable: ['tr', 'en'], default: 'en', aliases: {} });
+  }
+
+  override bundleDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
+    return Promise.resolve(
+      docsOf(
+        input.names.flatMap((b) => bundles.get(b) ?? []),
+        ctx,
+      ),
+    );
+  }
+
+  override bundleTexts(
+    input: LanguageNamesQuery,
+    ctx?: HandlerContext,
+  ): Promise<Record<string, TextPlain>> {
+    const docs = docsOf(
+      input.names.flatMap((b) => bundles.get(b) ?? []),
+      ctx,
+    );
+    return Promise.resolve(plainOf(docs, input.language));
+  }
+
+  override catalogDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
+    return Promise.resolve(docsOf(input.names, ctx));
+  }
+
+  override catalogTexts(
+    input: LanguageNamesQuery,
+    ctx?: HandlerContext,
+  ): Promise<Record<string, TextPlain>> {
+    return Promise.resolve(plainOf(docsOf(input.names, ctx), input.language));
+  }
+
+  override pickTexts(input: PickTextsInput): Promise<Record<string, TextPlain>> {
+    const found: Record<string, TextDoc> = {};
+    for (const key of input.keys) {
+      const doc = resources.get(`${input.entity} ${key}`);
+      if (doc !== undefined) {
+        found[key] = doc;
+      }
+    }
+    return Promise.resolve(plainOf(found, input.language));
+  }
+}
+
+@Fqn('leyyo.i18n.test.ResourceController')
+@Controller()
+class ResourceController extends TextResourceApi {
+  override put(input: PutResourceInput): Promise<TextResource> {
+    const resource = textCheck.resource({
+      entity: input.entity,
+      key: input.key,
+      values: input.values,
+    });
+    resources.set(`${resource.entity} ${resource.key}`, resource.values);
+    return Promise.resolve(resource);
+  }
+}
+
+// One process plays both: a text server and a service with its webhook.
 beforeAll(async () => {
   config.load({ sources: [source] });
   FetchProvider.create().client({ timeoutMs: 5_000 }).attach();
   const server = NodeHttpProvider.create().http({ port: 0, host: '127.0.0.1' }).attach();
   httpServer.mount({
     controllers: [
-      ...textServerApi(),
+      ReadController,
+      ResourceController,
       textWebhookApi({
         onCatalogs: (change) => {
           heard.push(change);
@@ -33,13 +149,6 @@ beforeAll(async () => {
   const base = `http://127.0.0.1:${String(address.port)}`;
   new HttpClient({ name: 'texts', baseUrl: base }).attach();
   new HttpClient({ name: 'orders', baseUrl: base }).attach();
-  textServer.notify(
-    webhookTextNotifier({
-      client: 'orders',
-      bundles: ['company.p.web'],
-      headers: textHttpAuth.apiKey(() => 'secret'),
-    }),
-  );
 });
 
 afterAll(async () => {
@@ -51,14 +160,7 @@ afterAll(async () => {
 });
 
 describe('[1.1] over HTTP', () => {
-  it('[1.1.1] the reader reads a text server; the webhook keeps the client current', async () => {
-    await textServer.putCatalog({
-      name: 'company.p.Task#properties',
-      type: 'properties',
-      values: { code: { tr: 'Görev no', en: 'Task no' } },
-      variations: [{ criteria: { tenant: ['acme'] }, values: { code: { tr: 'İş no' } } }],
-    });
-    await textServer.putBundle({ name: 'company.p.web', catalogs: ['company.p.Task#properties'] });
+  it('[1.1.1] the reader sends the variations; the webhook keeps the client current', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     expect(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] })).toEqual({
       'company.p.Task#properties': { code: 'İş no' },
@@ -66,14 +168,19 @@ describe('[1.1] over HTTP', () => {
     expect(await textClient.bundleValues(['company.p.web'], {})).toEqual({
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
     });
-    await textServer.putCatalog({
-      name: 'company.p.Task#properties',
-      type: 'properties',
-      values: { code: { tr: 'Kod', en: 'Code' } },
+    // The text server changes the catalog and calls the webhook of the service.
+    const notifier = webhookTextNotifier({
+      client: 'orders',
+      bundles: ['company.p.web'],
+      headers: textHttpAuth.apiKey(() => 'secret'),
     });
-    expect(heard.at(-1)).toEqual({
-      catalogs: { 'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } } },
+    const changed = { code: { tr: 'Kod', en: 'Code' } };
+    catalogs.set('company.p.Task#properties', changed);
+    await notifier.catalogsChanged({
+      catalogs: { 'company.p.Task#properties': changed, 'company.other': {} },
+      bundles: { 'company.p.Task#properties': ['company.p.web'] },
     });
+    expect(heard.at(-1)).toEqual({ catalogs: { 'company.p.Task#properties': changed } });
     expect(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {})).toEqual({
       'company.p.Task#properties': { code: 'Code' },
     });

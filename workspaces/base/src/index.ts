@@ -27,14 +27,13 @@ export {
 export {
   InvalidTextError,
   LanguageNotEditableError,
-  TextCycleError,
   TextNotFoundError,
   UnknownLanguageError,
 } from './errors.ts';
 export { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
 export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts';
 export { textCheck, type TextCheck } from './text-check.ts';
-export { textResolver, type TextCatalogLoader, type TextResolver } from './text-resolver.ts';
+export { textResolver, type TextResolver } from './text-resolver.ts';
 export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
 export {
   BUNDLE_EVENT,
@@ -53,13 +52,11 @@ export type {
   TextLanguages,
   TextNotifier,
   TextPlain,
-  TextRef,
   TextResource,
   TextResourceDoc,
   TextResourcePlain,
   TextResourcePut,
   TextResourcesChange,
   TextValue,
-  TextVariation,
   TextVariations,
 } from './types.ts';
