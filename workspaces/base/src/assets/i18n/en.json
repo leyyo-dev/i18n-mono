@@ -1,0 +1,15 @@
+{
+  "leyyo.i18n.TextCatalogType": {
+    "enum": "Enum",
+    "errors": "Errors",
+    "entity": "Entity",
+    "properties": "Properties",
+    "actions": "Actions",
+    "catalog": "Catalog"
+  },
+  "leyyo.i18n.error": {
+    "InvalidTextError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
+    "TextCycleError": "Text catalogs take from each other in a circle: {{chain}}",
+    "TextNotFoundError": "The text {{kind}} {{name}} does not exist"
+  }
+}
