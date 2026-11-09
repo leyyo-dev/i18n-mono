@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The text server of the Leyyo platform: text catalogs and resources, their contract and the remote text source of services",
   "keywords": [
     "leyyo",
