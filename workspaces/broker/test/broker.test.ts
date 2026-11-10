@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { config, testResets, type ConfigSource } from '@leyyo/core';
+import { config, hub, testResets, type ConfigSource } from '@leyyo/core';
+import { brokerHubTopics } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
 import type { TextDoc } from '@leyyo/i18n';
-import { textClient, type TextReader } from '@leyyo/i18n-client';
-import { brokerTextSender, textBrokerOf } from '@leyyo/i18n-broker';
+import { textClient, textHub, type TextReader } from '@leyyo/i18n-client';
+import { brokerTextSender } from '@leyyo/i18n-broker';
 import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
 
 const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
@@ -46,7 +47,9 @@ describe('[1.1] changes over a broker', () => {
     const broker = BrokerMemory.create('texts').configure({}).attach();
     await broker.connect();
     textClient.configure({ mode: 'server', reader });
-    const channel = textBrokerOf('texts');
+    hub.useTopics(brokerHubTopics(broker));
+    await hub.start();
+    const channel = textHub;
     const viaBundle: string[] = [];
     const alone: string[] = [];
     const entities: string[] = [];
@@ -90,6 +93,8 @@ describe('[1.1] changes over a broker', () => {
     await until(() => viaBundle.length > 2);
     expect(viaBundle.at(-1)).toBe('company.p.web company.p.TaskStatus');
     await channel.stop();
+    await hub.stop();
+    hub.$testReset();
     await broker.close();
   });
 

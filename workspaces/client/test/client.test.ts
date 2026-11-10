@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { DeveloperError, ErrorDef, errorTexts, UnprocessableContentError } from '@leyyo/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  DeveloperError,
+  ErrorDef,
+  errorTexts,
+  hub,
+  UnprocessableContentError,
+  type HubTopics,
+} from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
 import { textClient, type TextQuery, type TextReader } from '@leyyo/i18n-client';
@@ -253,5 +260,45 @@ describe('[1.5] the texts of common-i18n', () => {
     });
     stop();
     await textClient.applyCatalogs({ catalogs: { 'company.p.TaskStatus': {} } });
+  });
+});
+
+describe('[1.6] through the hub', () => {
+  it('[1.6.1] a live source needs its catalogs from the hub and loads the texts again on a change', async () => {
+    @ErrorDef({ fqn: 'company.q.OrderLockedError', message: 'order locked' })
+    class OrderLockedError extends UnprocessableContentError {}
+    let deliver:
+      ((topic: string, key: string | undefined, data: unknown) => Promise<void>) | undefined;
+    let subscribed: readonly string[] = [];
+    const topics: HubTopics = {
+      subscribe: (list, handler) => {
+        subscribed = list;
+        deliver = handler;
+        return Promise.resolve(() => Promise.resolve());
+      },
+    };
+    const reader = new FakeReader();
+    reader.catalogsOf['company.q.web'] = {
+      'company.q#errors': { OrderLockedError: { en: 'Order {{id}} is locked' } },
+    };
+    textClient.configure({ mode: 'server', reader });
+    hub.useTopics(topics);
+    await hub.start();
+    texts.useRemote(textClient.source(['company.q.web'], { isLive: true }));
+    await texts.loadRemote();
+    await vi.waitFor(() => {
+      expect(subscribed).toContain('company.q.errors.i18n-catalog-changed');
+    });
+    expect(subscribed).toContain('company.q.web.i18n-bundle-changed');
+    expect(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en')).toBe('Order 3 is locked');
+    await deliver?.('company.q.errors.i18n-catalog-changed', 'company.q#errors', {
+      catalogs: { 'company.q#errors': { OrderLockedError: { en: 'Order {{id}} is held' } } },
+    });
+    await vi.waitFor(() => {
+      expect(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en')).toBe('Order 3 is held');
+    });
+    texts.$testReset();
+    await hub.stop();
+    hub.$testReset();
   });
 });

@@ -1,5 +1,4 @@
-import { BaseError, logger } from '@leyyo/core';
-import type { BrokerBase, BrokerMessage, Subscription } from '@leyyo/broker';
+import { BaseError, hub, logger } from '@leyyo/core';
 import {
   BUNDLE_EVENT,
   CATALOG_EVENT,
@@ -8,16 +7,11 @@ import {
   type TextBundleChange,
   type TextCatalogsChange,
   type TextDoc,
-  type TextResourcePut,
   type TextResourcesChange,
 } from '@leyyo/i18n';
-import { textClient, type TextSender } from '@leyyo/i18n-client';
-import { BrokerRef } from './ref.ts';
+import { textClient, useLiveListener } from './text-client.ts';
 
-const log = logger.named('leyyo.i18n.TextBroker');
-
-/** The purpose of the consumer of a service: `<service>.i18n-texts.<instance>`. */
-const PURPOSE = 'i18n-texts';
+const log = logger.named('leyyo.i18n.TextHub');
 
 /** Called when listened catalogs of a bundle change: the bundle and those catalogs. */
 export type BundleListener = (
@@ -38,13 +32,16 @@ export interface TextListening {
 }
 
 /**
- * The changes of a text server over a broker, for a service: one topic per catalog, entity and
- * bundle (`textTopics`), so the service hears only what it listens to. Every change is applied to
- * `textClient` first (once, however many listen to it), then given to the listeners. A topic
- * listened to twice (a catalog alone and through a bundle) is one subscription: the second is
- * passive and keeps it while the first goes. Every pod hears every change (a broadcast group).
+ * The text changes of a text server for a service, through the hub of `@leyyo/core`: one topic per
+ * catalog, entity and bundle (`textTopics`, the leyyo rule `nam.3.6`), needed with
+ * `hub.need('i18n', ...)` in the `broadcast` mode, so every pod hears every change; the
+ * application gives the hub where topics are heard (`hub.useTopics(brokerHubTopics(broker))`).
+ * Every change is applied to `textClient` first (once, however many listen to it), then given to
+ * the listeners. A topic listened to twice (a catalog alone and through a bundle) is one need: the
+ * second is passive and keeps it while the first goes. It is the channel of `EntityTextListener`
+ * of `@leyyo/entity` as it is (`listenResources`).
  */
-export interface TextBroker {
+export interface TextHub {
   /**
    * Listens to the bundles: their changes and the changes of their catalogs. A bundle that gets
    * new catalogs listens to them from then on.
@@ -54,9 +51,7 @@ export interface TextBroker {
   listenCatalogs(catalogs: readonly string[], listener: CatalogListener): Promise<TextListening>;
   /** Listens to the resources of the entities (the `server` mode). */
   listenResources(entities: readonly string[], listener: ResourceListener): Promise<TextListening>;
-  /** Sends a resource the service owns to the text server (the `app` mode). */
-  produceResource(resource: TextResourcePut): Promise<void>;
-  /** Resolves when the subscription follows every listening (a bundle's new catalogs included). */
+  /** Resolves when the hub follows every listening (a bundle's new catalogs included). */
   whenSynced(): Promise<void>;
   /** Stops every listening. */
   stop(): Promise<void>;
@@ -69,18 +64,12 @@ interface Listening {
   readonly listener: BundleListener | CatalogListener | ResourceListener;
 }
 
-class TextBrokerImpl implements TextBroker, TextSender {
-  private readonly _ref: BrokerRef;
+class TextHubImpl implements TextHub {
   private readonly _listenings = new Set<Listening>();
   /** The catalogs of each listened bundle. */
   private readonly _bundles = new Map<string, readonly string[]>();
-  private _subscription: Subscription | undefined;
-  private _topics = '';
-  private _sync: Promise<void> = Promise.resolve();
-
-  constructor(ref: BrokerBase | string) {
-    this._ref = new BrokerRef(ref);
-  }
+  /** The needs of the hub, by topic. */
+  private readonly _needs = new Map<string, () => void>();
 
   async listenBundles(
     bundles: readonly string[],
@@ -102,16 +91,8 @@ class TextBrokerImpl implements TextBroker, TextSender {
     return this._add({ kind: 'resource', names: new Set(entities), listener });
   }
 
-  async produceResource(resource: TextResourcePut): Promise<void> {
-    await this._ref.get().publish(textTopics.putResource, { key: resource.entity, data: resource });
-  }
-
-  send(resource: TextResourcePut): Promise<void> {
-    return this.produceResource(resource);
-  }
-
   whenSynced(): Promise<void> {
-    return this._sync;
+    return hub.whenSynced();
   }
 
   async stop(): Promise<void> {
@@ -150,41 +131,33 @@ class TextBrokerImpl implements TextBroker, TextSender {
     return [...topics].sort();
   }
 
-  /**
-   * Subscribes to the topics wanted now, one consumer for them all; one change at a time. The
-   * group keeps its place, so nothing is lost between the old consumer and the new one.
-   */
+  /** Needs the topics wanted now from the hub and drops the others. */
   private _resync(): Promise<void> {
-    this._sync = this._sync
-      .catch(() => undefined)
-      .then(async () => {
-        const topics = this._wanted();
-        const joined = topics.join(' ');
-        if (joined === this._topics) {
-          return;
-        }
-        await this._subscription?.stop();
-        this._subscription = undefined;
-        this._topics = joined;
-        if (topics.length > 0) {
-          this._subscription = await this._ref.get().subscribe<unknown>({
-            topics,
-            purpose: PURPOSE,
-            isBroadcast: true,
-            handler: (message) => this._handle(message),
-          });
-        }
-      });
-    return this._sync;
+    const wanted = new Set(this._wanted());
+    for (const [topic, drop] of this._needs) {
+      if (!wanted.has(topic)) {
+        drop();
+        this._needs.delete(topic);
+      }
+    }
+    for (const topic of wanted) {
+      if (!this._needs.has(topic)) {
+        this._needs.set(
+          topic,
+          hub.need('i18n', topic, (data) => this._handle(topic, data)),
+        );
+      }
+    }
+    return hub.whenSynced();
   }
 
-  private async _handle(message: BrokerMessage): Promise<void> {
-    if (message.topic.endsWith(`.${CATALOG_EVENT}`)) {
-      await this._catalogs(message.data as TextCatalogsChange);
-    } else if (message.topic.endsWith(`.${RESOURCES_EVENT}`)) {
-      await this._resources(message.data as TextResourcesChange);
-    } else if (message.topic.endsWith(`.${BUNDLE_EVENT}`)) {
-      await this._bundle(message.data as TextBundleChange);
+  private async _handle(topic: string, data: unknown): Promise<void> {
+    if (topic.endsWith(`.${CATALOG_EVENT}`)) {
+      await this._catalogs(data as TextCatalogsChange);
+    } else if (topic.endsWith(`.${RESOURCES_EVENT}`)) {
+      await this._resources(data as TextResourcesChange);
+    } else if (topic.endsWith(`.${BUNDLE_EVENT}`)) {
+      await this._bundle(data as TextBundleChange);
     }
   }
 
@@ -281,18 +254,21 @@ class TextBrokerImpl implements TextBroker, TextSender {
   }
 }
 
-/**
- * The text changes of a service over a broker of `@leyyo/broker`, given as itself or by the name
- * it was attached under: `const channel = textBrokerOf('main'); await channel.listenBundles(...)`.
- */
-export function textBrokerOf(ref: BrokerBase | string = 'main'): TextBroker {
-  return new TextBrokerImpl(ref);
-}
+/** The text changes of a service through the hub: `await textHub.listenBundles([...], listener)`. */
+export const textHub: TextHub = new TextHubImpl();
 
-/**
- * The sender of the text client over a broker (the `app` mode): the `i18n.put-resource` command,
- * which the text server takes with `serveTextPuts` of `@leyyo/i18n-broker/server`.
- */
-export function brokerTextSender(ref: BrokerBase | string = 'main'): TextSender {
-  return new TextBrokerImpl(ref);
-}
+// A live source of the client listens to its bundles here.
+useLiveListener((bundles) => {
+  const listening = textHub
+    .listenBundles(bundles, () => undefined)
+    .catch((e: unknown) => {
+      // The bundles could not be read (the text server is down): the source still loads on demand.
+      log.warn('a live text source could not listen to its bundles', BaseError.cast(e), {
+        bundles: bundles.join(', '),
+      });
+      return undefined;
+    });
+  return () => {
+    void listening.then((l) => l?.stop());
+  };
+});

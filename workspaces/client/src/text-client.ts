@@ -47,11 +47,26 @@ export interface TextClientOptions {
   readonly variations?: () => TextVariations;
 }
 
+/**
+ * What listens to the bundles of a live source; `text-hub.ts` sets it when it loads, so the client
+ * does not import it. Returns what stops the listening.
+ */
+let liveListener: ((bundles: readonly string[]) => () => void) | undefined;
+
+/**
+ * Sets what listens to the bundles of a live source; `textHub` does it.
+ * @internal
+ */
+export function useLiveListener(listener: (bundles: readonly string[]) => () => void): void {
+  liveListener = listener;
+}
+
 /** Options of `textClient.source`. */
 export interface TextSourceOptions {
   /**
-   * Loads the texts again when a catalog of the bundles, or a bundle, changes (heard through a
-   * broker or a webhook), so new error texts and labels show without a restart; off by default.
+   * Listens to the bundles through the hub (`textHub`) and loads the texts again when one of their
+   * catalogs, or a bundle, changes (a webhook brings them too), so new error texts and labels show
+   * without a restart; off by default.
    */
   readonly isLive?: boolean;
 }
@@ -312,13 +327,20 @@ class TextClientImpl implements TextClient {
     return {
       name,
       load,
-      watch: (changed) =>
-        this.onChange(async (names) => {
+      watch: (changed) => {
+        // The changes of the bundles come through the hub; the source only hears that they came.
+        const stopListening = liveListener?.(bundles);
+        const stopChange = this.onChange(async (names) => {
           const own = await this._catalogsOf(bundles);
           if (names.some((n) => bundles.includes(n) || own.includes(n))) {
             changed();
           }
-        }),
+        });
+        return () => {
+          stopChange();
+          stopListening?.();
+        };
+      },
     };
   }
 

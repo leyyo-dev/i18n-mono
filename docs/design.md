@@ -133,11 +133,14 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 - A name becomes segments: `#` a dot, PascalCase kebab-case
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
   Two names may meet on one topic; the key carries the full name and the client drops the others.
-- The client subscribes to every topic once and counts who wants it: a catalog listened to alone
-  and through a bundle is one subscription (the second is passive), its message updates the cache
-  once and calls each listener once. When a bundle drops the catalog the direct listen keeps it;
-  the subscription stops with the last one.
-- A bundle's change subscribes to its new catalogs and drops the ones it no longer has.
+- A service hears them through the hub of `@leyyo/core` (2026-11-10): `textHub` of
+  `@leyyo/i18n-client` needs every topic once (`hub.need('i18n', ...)`, every pod) and counts who
+  wants it: a catalog listened to alone and through a bundle is one need (the second is passive),
+  its message updates the cache once and calls each listener once. When a bundle drops the catalog
+  the direct listen keeps it; the need goes with the last one. The application gives the hub its
+  broker once (`hub.useTopics(brokerHubTopics(broker))`); a live source of the client
+  (`source(bundles, { isLive: true })`) needs its bundles by itself.
+- A bundle's change needs its new catalogs and drops the ones it no longer has.
 
 ### 5.5 Webhook
 

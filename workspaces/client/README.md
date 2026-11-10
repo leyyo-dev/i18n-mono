@@ -69,5 +69,9 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
   are the entity's root under `meta`, `property` and `actions`; an enum or a project's own catalog
   keeps its name.
 - In the `app` mode resources are never read; `sendResource` sends them through the sender.
+- `textHub` hears the changes through the hub of `@leyyo/core` (the application gives it a broker:
+  `hub.useTopics(brokerHubTopics('main'))`): `listenBundles`, `listenCatalogs`, `listenResources`;
+  a live source needs its bundles there by itself. `EntityTextListener` of `@leyyo/entity` takes
+  it as its channel: `new EntityTextListener({ channel: textHub })`.
 - `@leyyo/i18n-client/testing` gives `clientTextNotifier()`: the server's changes applied to the
   client of the same process, with no broker or webhook.

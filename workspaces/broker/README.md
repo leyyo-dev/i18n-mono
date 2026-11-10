@@ -32,8 +32,10 @@
 
 # @leyyo/i18n-broker
 
-Text changes of a Leyyo text server over a broker of `@leyyo/broker` (Kafka, RabbitMQ, NATS, ...):
-one topic per catalog, entity and bundle, so a service hears only what it listens to.
+Texts over a broker of `@leyyo/broker` (Kafka, RabbitMQ, NATS, ...): the side of a text server
+(its change notices, one topic per catalog, entity and bundle, and the resources services send)
+and the sender of a service in the `app` mode. A service hears the changes through the hub of
+`@leyyo/core` (`textHub` of `@leyyo/i18n-client`), not here.
 
 ```bash
 npm install @leyyo/i18n-broker @leyyo/i18n @leyyo/broker @leyyo/core
@@ -41,13 +43,11 @@ npm install @leyyo/i18n-broker @leyyo/i18n @leyyo/broker @leyyo/core
 ```
 
 ```ts
-// The service.
-import { brokerTextSender, textBrokerOf } from '@leyyo/i18n-broker';
-const channel = textBrokerOf('main');
-await channel.listenBundles(['company.orders.web-ui'], (bundle, catalogs) => { ... });
-await channel.listenCatalogs(['company.global-ids'], (catalogs) => { ... });
-await channel.listenResources(['company.orders.Product'], (entity, values) => { ... });
+// The service: it sends its resources (the app mode); it hears changes through the hub.
+import { brokerTextSender } from '@leyyo/i18n-broker';
 textClient.configure({ mode: 'app', reader, sender: brokerTextSender('main') });
+hub.useTopics(brokerHubTopics('main')); // @leyyo/core and @leyyo/broker, once in the application
+await textHub.listenBundles(['company.orders.web-ui'], (bundle, catalogs) => { ... });
 
 // A text server (impala-rd's later).
 import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
@@ -64,7 +64,5 @@ await serveTextPuts('main', store);
 
 - A name becomes topic segments: `#` a dot, PascalCase kebab-case
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
-- Every change is applied to `textClient` once, then given to each listener; a topic listened to
-  twice is one subscription, kept until its last listening stops.
-- Every pod hears every change (a broadcast group, `<service>.i18n-texts.<instance>`).
-- A bundle that gets a catalog listens to it from then on and gives its texts to the listener.
+- A service needs these topics from the hub (`textHub` of `@leyyo/i18n-client`): every pod hears
+  every change, a topic needed by several is one subscription of the hub's consumer.
