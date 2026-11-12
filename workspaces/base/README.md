@@ -36,6 +36,29 @@ const catalog = textCheck.catalog(body); // InvalidTextError names the path and 
 const tr = textResolver.plain(catalog.values, 'tr', 'en'); // one language, else the default
 ```
 
+## Catalog files
+
+Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-12):
+
+```json
+{
+  "version": "0.1",
+  "name": "company.project#errors",
+  "type": "errors",
+  "data": { "OrderLockedError": { "en": "Order {{orderId}} is locked", "tr": "" } }
+}
+```
+
+- `version` is the major and minor of `@leyyo/i18n` that wrote it; a file of another one is
+  refused (`TextFileVersionError`). `name` is the catalog's unique name, `type` one of
+  `TextCatalogTypeItems`, `data` its values; an empty text is one not written yet.
+- `textCatalogFiles.of(catalog)` writes one, `.read(json)` reads and checks it (empty texts left
+  out), `.merge(current, incoming)` adds only the texts the current catalog lacks and never
+  overwrites one, answering what it added.
+- `leyyo texts export --languages en,tr` of leyyo/cli-mono writes the files of a project from its
+  sources and its `assets/i18n`; `leyyo texts send <dir> --url <text server>` merges them into the
+  text server's catalogs. Run by a developer or a pipeline once per release, never by a service.
+
 ## The contracts
 
 | Contract          | Base path               | What it does                                               |
@@ -50,8 +73,9 @@ The criteria of a read are the keys of its query but `language`, `lang`, `names`
 
 ## Errors
 
-| Class               | Status | When                                                        |
-| ------------------- | ------ | ----------------------------------------------------------- |
-| `InvalidTextError`  | 422    | a catalog, bundle or resource breaks the model              |
-| `TextCycleError`    | 422    | catalogs take from each other in a circle                   |
-| `TextNotFoundError` | 404    | a catalog, bundle, resource or referred text does not exist |
+| Class                  | Status | When                                                        |
+| ---------------------- | ------ | ----------------------------------------------------------- |
+| `InvalidTextError`     | 422    | a catalog, bundle or resource breaks the model              |
+| `TextFileVersionError` | 422    | a catalog file was written by another major or minor        |
+| `TextCycleError`       | 422    | catalogs take from each other in a circle                   |
+| `TextNotFoundError`    | 404    | a catalog, bundle, resource or referred text does not exist |

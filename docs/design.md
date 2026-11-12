@@ -45,6 +45,18 @@ The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `
 `inherits`, `$ref` and `variations` are refused by the checks: how the server made a text is its
 own business.
 
+### 2.1 Catalog files
+
+Decided with the user on 2026-11-12: every export and import of a catalog is one file of the shape
+`{ version, name, type, data }` (`TextCatalogFile`). `version` is the major and minor of
+`@leyyo/i18n` (the text server is not in leyyo; the contract package stands for it), and a reader
+refuses another one (`TextFileVersionError`); `type` keeps the catalog types of the table above;
+`data` is the catalog's values, an empty text one still to write. A project's files are written by
+`leyyo texts export` of leyyo/cli-mono (from the asset texts of its packages and their manifest:
+error classes, literals and enums, entity fields) and sent by `leyyo texts send`, which adds only
+the texts the text server lacks (`textCatalogFiles.merge`) and never overwrites one; a developer or
+a pipeline runs them once per release, never a service at start (2026-11-10).
+
 ## 3. Variations
 
 The variations of a read (`?tenant=acme&device=mobile&device=tablet`) belong to the application:

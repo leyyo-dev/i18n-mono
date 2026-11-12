@@ -15,6 +15,7 @@
     "InvalidTextError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
     "TextNotFoundError": "The text {{kind}} {{name}} does not exist",
     "UnknownLanguageError": "The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}",
-    "LanguageNotEditableError": "The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable"
+    "LanguageNotEditableError": "The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable",
+    "TextFileVersionError": "The text file {{name}} has version {{version}}, not {{expected}}"
   }
 }

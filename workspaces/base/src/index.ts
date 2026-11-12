@@ -27,12 +27,19 @@ export {
 export {
   InvalidTextError,
   LanguageNotEditableError,
+  TextFileVersionError,
   TextNotFoundError,
   UnknownLanguageError,
 } from './errors.ts';
 export { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
 export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts';
 export { textCheck, type TextCheck } from './text-check.ts';
+export {
+  textCatalogFiles,
+  type TextCatalogFile,
+  type TextCatalogFiles,
+  type TextCatalogMerge,
+} from './text-catalog-files.ts';
 export { textResolver, type TextResolver } from './text-resolver.ts';
 export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
 export {

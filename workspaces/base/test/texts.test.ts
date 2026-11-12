@@ -6,6 +6,7 @@ import {
   TextNotFoundError,
   TextSourceModeItems,
   UnknownLanguageError,
+  TextFileVersionError,
 } from '@leyyo/i18n';
 import en from '../src/assets/i18n/en.json' with { type: 'json' };
 
@@ -28,6 +29,7 @@ describe('[3.1] en texts', () => {
       LanguageNotEditableError,
       TextNotFoundError,
       UnknownLanguageError,
+      TextFileVersionError,
     ]) {
       expect(texts['leyyo.i18n.error']?.[cls.name], cls.name).toBeTypeOf('string');
     }
