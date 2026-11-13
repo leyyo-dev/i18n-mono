@@ -50,8 +50,16 @@ npm install @leyyo/i18n-locale @leyyo/common-i18n @leyyo/core
   startup. `en-Foo-Bar` is refused (`leyyo.i18n.invalid-locale`); the fix gives `en-x-foo-bar`.
 - A tag is registered once, in any spelling (`leyyo.i18n.duplicate-locale`); nothing is
   registered or configured after the first call (`leyyo.i18n.locale-late`).
-- Aliases match only what callers send (`Accept-Language: en-Foo-Bar`); texts, the call and
-  `Content-Language` carry the registered tag. An alias is unique and never a registered tag.
+- Aliases match only what callers send (`Accept-Language: en-Foo-Bar`, `languagePolicy.accept`),
+  in any case; texts, the call and `Content-Language` carry only the target. An alias points to a
+  registered custom locale (`register(..., { aliases })`) or to any locale with
+  `locales.alias(alias, target)`, a standard tag (`zh-TW` → `zh-Hant-TW`) or a registered one (else
+  `leyyo.i18n.unknown-locale`). Both fill one table: an alias is unique, never a registered tag and
+  never its own target (`leyyo.i18n.duplicate-locale-alias`), and set only at startup
+  (`leyyo.i18n.locale-late`).
+- The package lists no aliases of its own; the application lists the ones it needs. The deprecated
+  ISO 639 codes (`iw`, `in`, `ji`) are written canonical by `Intl.Locale` already (`he`, `id`,
+  `yi`), so they need none.
 
 ```ts
 import { callLanguage } from '@leyyo/core';
@@ -59,6 +67,7 @@ import { locales } from '@leyyo/i18n-locale';
 
 // At startup:
 locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] });
+locales.alias('zh-TW', 'zh-Hant-TW'); // a caller's zh-TW is zh-Hant-TW inside the service
 locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'zh-Hant', 'en-x-foo-bar'] }); // optional
 locales.attach(); // the language policy of leyyo/core and the fallback chain of texts
 
@@ -75,7 +84,7 @@ at startup. Every transport then takes them without knowing this package: the ca
 `languagePolicy.negotiate`, which answers the closest allowed locale (the tag, its shorter forms,
 then the same language), else the default language (`callLanguage.default`), and sets it with
 `callLanguage.set`. `languagePolicy.accept` (`locales.accept`) takes a standard tag canonical, a
-registered custom one, an alias as its registered tag, cut to its closest allowed form.
+registered custom one, an alias as its target, cut to its closest allowed form.
 
 `callLanguage.value` is then the language (`zh`) and `callLanguage.locale` the locale
 (`zh-Hant-TW`). Code that knows only languages keeps reading `value`; texts, error texts, the

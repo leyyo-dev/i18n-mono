@@ -215,9 +215,17 @@ that installs and attaches the package gets locales (thin core, growing edges).
   standard tag needs no registration and is refused the same way. A tag is registered once, in any
   spelling (`leyyo.i18n.duplicate-locale`, never an overwrite), and only at startup: after the
   first negotiation or text lookup `leyyo.i18n.locale-late`.
-- Aliases match only incoming headers (`Accept-Language: en-Foo-Bar`); texts, the call and
-  `Content-Language` carry the canonical tag. An alias is unique and never a registered tag
-  (`leyyo.i18n.duplicate-locale-alias`).
+- Aliases match only incoming tags (`Accept-Language: en-Foo-Bar`, `accept`), in any case; texts,
+  the call and `Content-Language` carry the canonical target. An alias is unique and never a
+  registered tag or its own target (`leyyo.i18n.duplicate-locale-alias`).
+- Aliases to standard tags (approved 2026-11-14; the tag replacement `CALLER_LANGUAGE_REPLACE`
+  of `@leyyo/caller-language`, lost when it moved to the language policy):
+  `locales.alias('zh-TW', 'zh-Hant-TW')`, at startup only (`leyyo.i18n.locale-late`), the target a
+  standard tag or a registered custom locale (`leyyo.i18n.unknown-locale`). It is a method of its
+  own, not a key of `configure`: an alias is added one by one into the table that
+  `register(..., { aliases })` fills, with the same checks, while `configure` replaces its settings
+  as a whole. No aliases are built in; the deprecated ISO 639 codes (`iw` → `he`, `in` → `id`,
+  `ji` → `yi`) are canonical in `Intl.Locale` already, the rest the application lists.
 - The fallback chain of a text: `pt-BR-x-legal` → `pt-BR` → `pt` → the default language of the
   application (`callLanguage.default`, with its own shorter forms); a `parent` given at
   registration replaces the shorter forms of a custom locale.
@@ -226,8 +234,8 @@ that installs and attaches the package gets locales (thin core, growing edges).
   `languagePolicy.use(policy)`, once at startup (a second one is
   `leyyo.core.language-policy.repeated`). The default of leyyo/core takes ISO 639-1 languages
   only (`tr-TR` → `tr`). `locales.attach()` puts the locales in place: `accept` takes two-letter
-  languages, standard BCP 47 tags canonical, registered custom locales and their aliases (as the
-  registered tag), cut to the closest allowed form; `negotiate` is `locales.negotiate`. There is
+  languages, standard BCP 47 tags canonical, registered custom locales and aliases (as their
+  target), cut to the closest allowed form; `negotiate` is `locales.negotiate`. There is
   no second matcher: `@leyyo/caller-language` asks the policy, and `@HttpLocale()` and
   `locales.apply` are gone.
 - Negotiation (`locales.negotiate`) takes the closest allowed locale to the caller's choices, by

@@ -444,6 +444,26 @@ describe('[1.9] over HTTP', () => {
     expect(reply.headers['Content-Language']).toBe('en-x-foo-bar');
     expect(reply.body).toMatchObject({ message: 'Foo order 5 is locked' });
   });
+
+  it('[1.9.3] an alias to a standard tag reaches the call as its target', async () => {
+    locales.alias('ZH-tw', 'zh-Hant');
+    const server = MemoryHttpProvider.create().attach();
+    httpServer.mount({ controllers: [OrderController] });
+    const reply = await server.inject({
+      method: 'GET',
+      path: '/orders',
+      headers: { 'accept-language': 'zh-TW' },
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ language: 'zh', locale: 'zh-Hant', title: 'Order 1 is locked' });
+    const error = await server.inject({
+      method: 'GET',
+      path: '/orders/locked',
+      headers: { 'accept-language': 'zh-tw' },
+    });
+    expect(error.status).toBe(409);
+    expect(error.headers['Content-Language']).toBe('zh-Hant');
+  });
 });
 
 describe('[1.10] the language policy', () => {
@@ -480,5 +500,90 @@ describe('[1.10] the language policy', () => {
     locales.$testReset();
     expect(languagePolicy.isUsed).toBe(false);
     expect(languagePolicy.accept('pt-BR')).toBe('pt');
+  });
+});
+
+describe('[1.11] aliases of any locale', () => {
+  it('[1.11.1] an alias to a standard tag leads negotiate and accept to its target', () => {
+    expect(locales.alias('zh-TW', 'zh-hant-tw')).toBe('zh-Hant-TW');
+    expect(locales.alias('no', 'nb')).toBe('nb');
+    expect(locales.find('zh-TW')).toBe('zh-Hant-TW');
+    expect(locales.accept('no')).toBe('nb');
+    expect(locales.negotiate('de;q=0.1, zh-TW')).toEqual({ locale: 'zh-Hant-TW', language: 'zh' });
+    // The deprecated ISO codes are canonical in Intl.Locale already; an alias of them is harmless.
+    expect(locales.find('iw')).toBe('he');
+  });
+
+  it('[1.11.2] the alias is matched in any case and spelling; allowed locales cut the target', () => {
+    locales.register('en-x-foo-bar', { parent: 'en' });
+    locales.alias('foo', 'en-x-foo-bar');
+    locales.alias('ZH-tw', 'zh-Hant-TW');
+    locales.configure({ allowed: ['en', 'zh-Hant', 'en-x-foo-bar'] });
+    expect(locales.accept('zh_tw')).toBe('zh-Hant');
+    expect(locales.accept('FOO')).toBe('en-x-foo-bar');
+    expect(locales.negotiate('Zh-Tw').locale).toBe('zh-Hant');
+    locales.attach();
+    expect(languagePolicy.accept('zh-tw')).toBe('zh-Hant');
+    asl.$test({}, () => {
+      callLanguage.set('ZH-TW');
+      expect(callLanguage.locale).toBe('zh-Hant');
+      expect(callLanguage.value).toBe('zh');
+    });
+  });
+
+  it('[1.11.3] an alias is unique across both tables', () => {
+    locales.register('en-x-foo', { aliases: ['en-Foo'] });
+    locales.alias('iw', 'he');
+    expect(thrown(() => locales.alias('IW', 'yi')).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale-alias',
+      taken: 'he',
+    });
+    expect(thrown(() => locales.alias('en_foo', 'en')).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale-alias',
+      taken: 'en-x-foo',
+    });
+    expect(thrown(() => locales.register('en-x-bar', { aliases: ['iw'] })).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale-alias',
+      taken: 'he',
+    });
+    expect(thrown(() => locales.alias('a b', 'en')).params).toMatchObject({
+      $code: 'leyyo.i18n.invalid-locale-alias',
+    });
+  });
+
+  it('[1.11.4] an alias is never a registered tag nor its own target', () => {
+    locales.register('en-x-foo');
+    expect(thrown(() => locales.alias('EN-X-FOO', 'en')).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale-alias',
+      taken: 'en-x-foo',
+    });
+    expect(thrown(() => locales.alias('PT-br', 'pt-BR')).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale-alias',
+    });
+    locales.alias('en-x-zed', 'en');
+    expect(thrown(() => locales.register('en-x-zed')).params).toMatchObject({
+      $code: 'leyyo.i18n.duplicate-locale',
+    });
+  });
+
+  it('[1.11.5] the target is a standard tag or a registered custom locale', () => {
+    expect(thrown(() => locales.alias('foo', 'en-x-none')).params).toMatchObject({
+      $code: 'leyyo.i18n.unknown-locale',
+      locale: 'en-x-none',
+      of: 'foo',
+    });
+    expect(thrown(() => locales.alias('foo', 'no tag')).params).toMatchObject({
+      $code: 'leyyo.i18n.unknown-locale',
+    });
+    expect(locales.find('foo')).toBe('foo');
+  });
+
+  it('[1.11.6] an alias is refused after the first call', () => {
+    locales.alias('zh-TW', 'zh-Hant-TW');
+    locales.negotiate('en');
+    expect(thrown(() => locales.alias('no', 'nb')).params).toMatchObject({
+      $code: 'leyyo.i18n.locale-late',
+    });
+    expect(locales.find('no')).toBe('no');
   });
 });

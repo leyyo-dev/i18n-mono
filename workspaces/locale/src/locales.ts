@@ -62,6 +62,17 @@ export interface Locales {
    */
   register(tag: string, options?: LocaleOptions): string;
   /**
+   * Adds an alias at startup: a tag callers send that stands for `target`, a standard tag or a
+   * registered custom locale (`locales.alias('zh-TW', 'zh-Hant-TW')`). It is matched in any case
+   * on incoming tags (`Accept-Language`, `accept`); texts, the call and `Content-Language` carry
+   * only the target. One table with the aliases of `register`. Answers the target, canonical.
+   * @throws {DeveloperError} `leyyo.i18n.unknown-locale` for a target that is neither standard nor
+   * registered, `leyyo.i18n.invalid-locale-alias` for a malformed alias,
+   * `leyyo.i18n.duplicate-locale-alias` for an alias that is taken, a registered tag or its own
+   * target, `leyyo.i18n.locale-late` after the first call.
+   */
+  alias(alias: string, target: string): string;
+  /**
    * Sets the settings at startup.
    * @throws {DeveloperError} `leyyo.i18n.unknown-locale` for an allowed locale that is neither
    * standard nor registered, `leyyo.i18n.locale-late` after the first call.
@@ -160,6 +171,13 @@ class LocalesImpl implements Locales {
     for (const alias of aliases) {
       this._aliases.set(alias, canonical);
     }
+    return canonical;
+  }
+
+  alias(alias: string, target: string): string {
+    this._open(`locales.alias('${alias}', '${target}')`);
+    const canonical = this._known(target, alias);
+    this._aliases.set(this._alias(alias, canonical), canonical);
     return canonical;
   }
 
@@ -376,7 +394,7 @@ class LocalesImpl implements Locales {
     throw new DeveloperError('leyyo.i18n.unknown-locale', `The locale ${tag} is not known`, {
       locale: tag,
       of,
-      hint: 'A parent or an allowed locale is a standard BCP 47 tag or a custom locale registered before it.',
+      hint: 'A parent, an allowed locale or the target of an alias is a standard BCP 47 tag or a custom locale registered before it.',
       fix:
         canonical === undefined
           ? `Write ${tag} as a BCP 47 tag, e.g. 'pt-BR'.`
@@ -415,8 +433,8 @@ class LocalesImpl implements Locales {
           alias,
           locale: of,
           taken: this._aliases.get(spelling) ?? registered ?? of,
-          hint: 'An alias leads to one locale and is never a registered tag, so a caller always gets the same locale for it.',
-          fix: `Remove ${alias} from the aliases of ${of}.`,
+          hint: 'An alias leads to one locale and is never a registered tag or its own locale, so a caller always gets the same locale for it.',
+          fix: `Give ${alias} once, to one locale other than itself, and never register it as a tag.`,
         },
       );
     }
