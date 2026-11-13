@@ -7,10 +7,13 @@ import {
   callLanguage,
   config,
   ConflictError,
+  defineEnricher,
   DeveloperError,
   ErrorDef,
   errorTexts,
   Fqn,
+  type HandlerContext,
+  languagePolicy,
   packageAssets,
   provider,
   testResets,
@@ -18,9 +21,8 @@ import {
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 import { contract, Get, HttpApi } from '@leyyo/common-http';
-import { Controller, httpServer, MemoryHttpProvider } from '@leyyo/server';
+import { Controller, HTTP_REQUEST, httpServer, MemoryHttpProvider } from '@leyyo/server';
 import { locales } from '@leyyo/i18n-locale';
-import { HttpLocale } from '@leyyo/i18n-locale/http';
 
 /** The developer error a call throws, for its key and params. */
 function thrown(work: () => unknown): DeveloperError {
@@ -228,9 +230,17 @@ describe('[1.6] negotiation', () => {
     expect(locales.negotiate('fr').locale).toBe('tr');
   });
 
-  it('[1.6.4] apply sets the locale and the language of the call', () => {
+  it('[1.6.4] attached, the locales are the language policy of the call', () => {
     asl.$test({}, () => {
-      expect(locales.apply('zh-Hant-TW')).toEqual({ locale: 'zh-Hant-TW', language: 'zh' });
+      expect(() => {
+        callLanguage.set('zh-Hant-TW');
+      }).not.toThrow();
+      expect(callLanguage.locale).toBe('zh');
+    });
+    locales.attach();
+    expect(languagePolicy.isUsed).toBe(true);
+    asl.$test({}, () => {
+      callLanguage.set('zh-hant-tw');
       expect(callLanguage.value).toBe('zh');
       expect(callLanguage.locale).toBe('zh-Hant-TW');
     });
@@ -247,8 +257,9 @@ describe('[1.7] formatting', () => {
     expect(locales.format('en-x-foo-bar')).toBe('de-CH');
     expect(new Intl.NumberFormat(locales.format('pt-BR-x-legal')).format(1234.5)).toBe('1.234,5');
     // Intl itself takes the full locale of a call with its private-use part.
+    locales.attach();
     asl.$test({}, () => {
-      locales.apply('pt-BR-x-legal');
+      callLanguage.set('pt-BR-x-legal');
       expect(new Intl.NumberFormat(callLanguage.locale).format(1234.5)).toBe('1.234,5');
     });
   });
@@ -292,7 +303,7 @@ describe('[1.8] texts per locale', () => {
       note: 'Note',
     });
     asl.$test({}, () => {
-      locales.apply('pt-BR-x-legal;q=0.9');
+      callLanguage.set(languagePolicy.negotiate('pt-BR-x-legal;q=0.9') ?? 'en');
       expect(texts.find('acme.shop.Order', 'title')).toBe('Pedido jurídico');
     });
   });
@@ -335,9 +346,23 @@ class OrderApi {
   }
 }
 
+/** What a caller middleware (`@CallerLanguage()` of `@leyyo/caller-language`) does. */
+const language = defineEnricher({
+  fqn: 'acme.shop.TestLanguage',
+  contexts: ['http'],
+  callback: (ctx: HandlerContext) => {
+    const header = ctx.find(HTTP_REQUEST)?.headers['accept-language'];
+    const tag = languagePolicy.negotiate(typeof header === 'string' ? header : '');
+    if (tag !== undefined) {
+      callLanguage.set(tag);
+    }
+  },
+});
+const TestLanguage = language.factory(() => language.decorate());
+
 @Fqn('acme.shop.OrderController')
 @Controller()
-@HttpLocale()
+@TestLanguage()
 class OrderController extends OrderApi {
   override list(): Promise<{ language: string; locale: string; title: string | undefined }> {
     return Promise.resolve({
@@ -385,28 +410,26 @@ describe('[1.9] over HTTP', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('[1.9.1] Accept-Language gets the closest locale; Content-Language carries its canonical tag', async () => {
+  it('[1.9.1] Accept-Language gets the closest locale through the language policy', async () => {
     const server = MemoryHttpProvider.create().attach();
     httpServer.mount({ controllers: [OrderController] });
-    const ask = async (header?: string): Promise<{ body: unknown; language: unknown }> => {
+    const ask = async (header?: string): Promise<{ body: unknown }> => {
       const reply = await server.inject({
         method: 'GET',
         path: '/orders',
         headers: header === undefined ? {} : { 'accept-language': header },
       });
       expect(reply.status).toBe(200);
-      return { body: reply.body, language: reply.headers['Content-Language'] };
+      return { body: reply.body };
     };
     expect(await ask('zh-hant-tw, en;q=0.5')).toEqual({
       body: { language: 'zh', locale: 'zh-Hant', title: 'Order 1 is locked' },
-      language: 'zh-Hant',
     });
     expect(await ask('en-Foo-Bar')).toEqual({
       body: { language: 'en', locale: 'en-x-foo-bar', title: 'Foo order 1 is locked' },
-      language: 'en-x-foo-bar',
     });
-    expect(await ask('de')).toMatchObject({ language: 'en' });
-    expect(await ask()).toMatchObject({ language: 'en' });
+    expect(await ask('de')).toMatchObject({ body: { locale: 'en' } });
+    expect(await ask()).toMatchObject({ body: { locale: 'en' } });
   });
 
   it('[1.9.2] an error answer is written in the locale and says so', async () => {
@@ -420,5 +443,42 @@ describe('[1.9] over HTTP', () => {
     expect(reply.status).toBe(409);
     expect(reply.headers['Content-Language']).toBe('en-x-foo-bar');
     expect(reply.body).toMatchObject({ message: 'Foo order 5 is locked' });
+  });
+});
+
+describe('[1.10] the language policy', () => {
+  it('[1.10.1] accepts standard, custom and alias tags, cut to the allowed ones', () => {
+    locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] });
+    locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'zh-Hant', 'en-x-foo-bar'] });
+    locales.attach();
+    expect(languagePolicy.accept('pt-br')).toBe('pt-BR');
+    expect(languagePolicy.accept('zh-Hant-TW')).toBe('zh-Hant');
+    expect(languagePolicy.accept('en-Foo-Bar')).toBe('en-x-foo-bar');
+    expect(languagePolicy.accept('tr-TR')).toBe('tr');
+    expect(languagePolicy.accept('de')).toBeUndefined();
+    expect(languagePolicy.accept('x y')).toBeUndefined();
+    expect(languagePolicy.negotiate('de, en-foo-bar;q=0.5')).toBe('en-x-foo-bar');
+    expect(languagePolicy.negotiate('de')).toBe('en');
+    expect(languagePolicy.languageOf('zh-Hant')).toBe('zh');
+    asl.$test({}, () => {
+      callLanguage.set('en-Foo-Bar');
+      expect(callLanguage.value).toBe('en');
+      expect(callLanguage.locale).toBe('en-x-foo-bar');
+      expect(() => {
+        callLanguage.set('de');
+      }).toThrow(DeveloperError);
+    });
+  });
+
+  it('[1.10.2] a second attach meets the policy in use; a reset takes it back', () => {
+    locales.attach();
+    expect(
+      thrown(() => {
+        locales.attach();
+      }).params,
+    ).toMatchObject({ $code: 'leyyo.core.language-policy.repeated' });
+    locales.$testReset();
+    expect(languagePolicy.isUsed).toBe(false);
+    expect(languagePolicy.accept('pt-BR')).toBe('pt');
   });
 });

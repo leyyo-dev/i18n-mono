@@ -1,4 +1,10 @@
-import { callLanguage, DeveloperError, testResets } from '@leyyo/core';
+import {
+  callLanguage,
+  DeveloperError,
+  languagePolicy,
+  testResets,
+  type LanguagePolicy,
+} from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 
 /** How a custom locale is registered: `locales.register('en-x-foo-bar', { parent: 'en' })`. */
@@ -62,12 +68,20 @@ export interface Locales {
    */
   configure(settings: LocaleSettings): void;
   /**
-   * Makes the locales the fallback chain of the texts of `@leyyo/common-i18n`
-   * (`texts.useFallback`), after checking that every language of the text files is a canonical
-   * tag, and a custom one is registered.
-   * @throws {DeveloperError} `leyyo.i18n.locale-file` for a text file of another name.
+   * Makes the locales the language policy of leyyo/core (`languagePolicy.use`), so
+   * `callLanguage.set` and every transport take them, and the fallback chain of the texts of
+   * `@leyyo/common-i18n` (`texts.useFallback`), after checking that every language of the text
+   * files is a canonical tag, and a custom one is registered.
+   * @throws {DeveloperError} `leyyo.i18n.locale-file` for a text file of another name,
+   * `leyyo.core.language-policy.repeated` when another policy is in use.
    */
   attach(): void;
+  /**
+   * The tag a call may carry for `tag`: `find`'s answer, cut to its closest allowed form (its
+   * shorter forms or its parents) when locales are allowed; `undefined` when there is none. The
+   * `accept` of the language policy.
+   */
+  accept(tag: string): string | undefined;
   /**
    * The canonical tag a caller's tag stands for: an alias's locale, a standard tag canonical, a
    * registered custom one; an unregistered custom tag gives its standard part. `undefined` for a
@@ -85,12 +99,6 @@ export interface Locales {
    * choices (the tag, its shorter forms, then the same language), else the default language.
    */
   negotiate(header: string | undefined): LocaleMatch;
-  /**
-   * Negotiates and sets the locale of the running call (`callLanguage.setLocale`): `value` of
-   * leyyo/core is then its language, `locale` the locale. For transports without `HttpLocale`.
-   * @throws {DeveloperError} `leyyo.core.asl.no-context` outside a call.
-   */
-  apply(header: string | undefined): LocaleMatch;
   /**
    * The locale `Intl` formats `locale` with: a registered parent's, else its standard part
    * (`pt-BR` for `pt-BR-x-legal`).
@@ -116,6 +124,12 @@ class LocalesImpl implements Locales {
   private _allowed: readonly string[] | undefined;
   private _isSealed = false;
   private _isAttached = false;
+  /** The language policy of leyyo/core the locales give once attached. */
+  private readonly _policy: LanguagePolicy = {
+    accept: (tag) => this.accept(tag),
+    negotiate: (header) => this.negotiate(header).locale,
+    languageOf: (tag) => new Intl.Locale(tag).language,
+  };
 
   get registered(): readonly string[] {
     return [...this._customs.keys()];
@@ -180,8 +194,18 @@ class LocalesImpl implements Locales {
         );
       }
     }
+    languagePolicy.use(this._policy);
     texts.useFallback((language) => this.chain(language));
     this._isAttached = true;
+  }
+
+  accept(tag: string): string | undefined {
+    this._isSealed = true;
+    const found = this.find(tag);
+    const allowed = this._allowed;
+    return found === undefined || allowed === undefined
+      ? found
+      : this._own(found).find((t) => allowed.includes(t));
   }
 
   find(tag: string): string | undefined {
@@ -210,12 +234,6 @@ class LocalesImpl implements Locales {
     return { locale, language: new Intl.Locale(locale).language };
   }
 
-  apply(header: string | undefined): LocaleMatch {
-    const match = this.negotiate(header);
-    callLanguage.setLocale(match.locale);
-    return match;
-  }
-
   format(locale: string): string {
     const found = this.find(locale) ?? locale;
     const parent = this._customs.get(found)?.parent;
@@ -229,6 +247,7 @@ class LocalesImpl implements Locales {
     this._isSealed = false;
     if (this._isAttached) {
       texts.useFallback(undefined);
+      languagePolicy.$testReset();
       this._isAttached = false;
     }
   }

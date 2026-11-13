@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-webhook",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Text changes of a Leyyo text server over webhooks: the routes of a service and the notifier of the server",
   "keywords": [
     "leyyo",
@@ -60,23 +60,23 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^4.1.217",
-    "@leyyo/common-http": "^4.1.217",
+    "@leyyo/core": "^4.1.218",
+    "@leyyo/common-http": "^4.1.218",
     "@leyyo/server": "^4.1.62",
-    "@leyyo/http": "^4.1.31",
+    "@leyyo/http": "^4.1.32",
     "@leyyo/i18n": "^0.1.0",
     "@leyyo/i18n-client": "^0.1.0",
     "@leyyo/i18n-http": "^0.1.0"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.217",
-    "@leyyo/common-http": "^4.1.217",
+    "@leyyo/core": "^4.1.218",
+    "@leyyo/common-http": "^4.1.218",
     "@leyyo/server": "^4.1.62",
-    "@leyyo/http": "^4.1.31",
+    "@leyyo/http": "^4.1.32",
     "@leyyo/i18n": "*",
     "@leyyo/i18n-client": "*",
     "@leyyo/server-node": "^4.1.62",
-    "@leyyo/http-fetch": "^4.1.31",
+    "@leyyo/http-fetch": "^4.1.32",
     "@leyyo/i18n-http": "*"
   },
   "peerDependenciesMeta": {

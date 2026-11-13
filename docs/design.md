@@ -221,17 +221,25 @@ that installs and attaches the package gets locales (thin core, growing edges).
 - The fallback chain of a text: `pt-BR-x-legal` → `pt-BR` → `pt` → the default language of the
   application (`callLanguage.default`, with its own shorter forms); a `parent` given at
   registration replaces the shorter forms of a custom locale.
-- Negotiation (`locales.negotiate`, `@HttpLocale()` of `@leyyo/i18n-locale/http`) takes the
-  closest allowed locale to the caller's choices, by their `q` and order: the tag, its shorter
-  forms, then a locale of the same language; else the default language (the first allowed one
-  when the default is not allowed). Without `allowed` the first choice is taken as it is; an
-  unregistered custom tag of a caller is its standard part.
-- The call holds both: `callLanguage.setLocale(tag)` of leyyo/core (added 4.1.217) sets the locale
-  (`leyyo.core.Call.locale`) and its language (`zh` for `zh-Hant-TW`). Code that does not use the
-  package keeps reading `callLanguage.value`, the language; texts (`texts.find`), error texts,
-  the error answers of leyyo/server-mono and the template helpers read `callLanguage.locale`,
-  which is the language when no locale was set. `@HttpLocale()` answers with `Content-Language`,
-  the canonical tag.
+- The language policy (approved 2026-11-14, option B): leyyo/core has one contract,
+  `LanguagePolicy` (`accept(tag)`, `negotiate(header)`, `languageOf(tag)`), and one hook,
+  `languagePolicy.use(policy)`, once at startup (a second one is
+  `leyyo.core.language-policy.repeated`). The default of leyyo/core takes ISO 639-1 languages
+  only (`tr-TR` → `tr`). `locales.attach()` puts the locales in place: `accept` takes two-letter
+  languages, standard BCP 47 tags canonical, registered custom locales and their aliases (as the
+  registered tag), cut to the closest allowed form; `negotiate` is `locales.negotiate`. There is
+  no second matcher: `@leyyo/caller-language` asks the policy, and `@HttpLocale()` and
+  `locales.apply` are gone.
+- Negotiation (`locales.negotiate`) takes the closest allowed locale to the caller's choices, by
+  their `q` and order: the tag, its shorter forms, then a locale of the same language; else the
+  default language (the first allowed one when the default is not allowed). Without `allowed`
+  the first choice is taken as it is; an unregistered custom tag of a caller is its standard part.
+- The call holds both: `callLanguage.set(tag)` of leyyo/core (4.1.218; `setLocale` is gone) writes
+  the accepted tag as the locale (`leyyo.core.Call.locale`) and its language (`zh` for
+  `zh-Hant-TW`). Code that does not use the package keeps reading `callLanguage.value`, the
+  language; texts (`texts.find`), error texts, the template helpers and `Content-Language` of
+  leyyo/server-mono, graphql-mono, grpc-mono and websocket-mono read `callLanguage.locale`, which
+  is the language when no locale was set.
 - Formatting: `Intl` takes the full locale and ignores its private-use part (`pt-BR-x-legal`
   formats as `pt-BR`); `locales.format(tag)` gives a custom locale's parent's formatting.
 

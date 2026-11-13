@@ -39,7 +39,6 @@ and attaches this package gets locales.
 
 ```bash
 npm install @leyyo/i18n-locale @leyyo/common-i18n @leyyo/core
-# for HttpLocale: @leyyo/server
 ```
 
 ## Locales
@@ -61,7 +60,7 @@ import { locales } from '@leyyo/i18n-locale';
 // At startup:
 locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] });
 locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'zh-Hant', 'en-x-foo-bar'] }); // optional
-locales.attach(); // the fallback chain of texts
+locales.attach(); // the language policy of leyyo/core and the fallback chain of texts
 
 locales.negotiate('zh-hant-tw, en;q=0.5'); // { locale: 'zh-Hant', language: 'zh' }
 locales.chain('pt-BR-x-legal'); // ['pt-BR-x-legal', 'pt-BR', 'pt', 'en']
@@ -70,14 +69,19 @@ locales.format('en-x-foo-bar'); // 'en', the locale Intl formats it with
 
 ## Calls
 
-`@HttpLocale()` of `@leyyo/i18n-locale/http`, on a controller or a route (or
-`pipeline.use(registry.get(HttpLocale))` for every call), negotiates `Accept-Language`: the closest
-allowed locale (the tag, its shorter forms, then the same language), else the default language
-(`callLanguage.default`). It sets the locale of the call with `callLanguage.setLocale` of
-leyyo/core, so `callLanguage.value` is the language (`zh`) and `callLanguage.locale` the locale
-(`zh-Hant-TW`), and answers with `Content-Language`, the canonical tag. Code that knows only
-languages keeps reading `value`; texts, error texts, error answers and the template helpers read
-`locale`. Another transport calls `locales.apply(header)` in its call.
+`locales.attach()` makes the locales the language policy of leyyo/core (`languagePolicy.use`), once
+at startup. Every transport then takes them without knowing this package: the caller middleware
+(`@CallerLanguage()` of `@leyyo/caller-language`) negotiates `Accept-Language` with
+`languagePolicy.negotiate`, which answers the closest allowed locale (the tag, its shorter forms,
+then the same language), else the default language (`callLanguage.default`), and sets it with
+`callLanguage.set`. `languagePolicy.accept` (`locales.accept`) takes a standard tag canonical, a
+registered custom one, an alias as its registered tag, cut to its closest allowed form.
+
+`callLanguage.value` is then the language (`zh`) and `callLanguage.locale` the locale
+(`zh-Hant-TW`). Code that knows only languages keeps reading `value`; texts, error texts, the
+template helpers and `Content-Language` of the transports (leyyo/server-mono, graphql-mono,
+grpc-mono, websocket-mono) read `locale`. Without this package a call carries ISO 639-1
+languages only.
 
 ## Texts per locale
 
