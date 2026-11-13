@@ -74,6 +74,16 @@ describe('[2.1] checks', () => {
       }),
     ).toEqual({ tenant: ['acme', 'other'], device: ['mobile'] });
   });
+
+  it('[2.1.5] a text may hold locales: regions, scripts and custom ones of @leyyo/i18n-locale', () => {
+    const values = {
+      code: { pt: 'Código', 'pt-BR': 'Cód.', 'zh-Hant': '代碼', 'pt-BR-x-legal': 'Código legal' },
+    };
+    expect(textCheck.catalog({ ...task, values }).values).toEqual(values);
+    expect(() => textCheck.catalog({ ...task, values: { code: { 'pt-BR-': 'x' } } })).toThrow(
+      InvalidTextError,
+    );
+  });
 });
 
 describe('[2.3] texts and topics', () => {

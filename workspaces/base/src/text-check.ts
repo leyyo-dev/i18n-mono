@@ -12,8 +12,8 @@ const RESERVED_QUERY: ReadonlySet<string> = new Set([
 ]);
 /** A catalog name: an FQN, a part after `#` (`company.project.Task#properties`). */
 const CATALOG_NAME = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+(#[a-z][a-z0-9-]*)?$/;
-/** A language code: `tr`, `en`, `tr-TR`, `zh-Hant`. */
-const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+/** A language or a locale: `tr`, `en`, `tr-TR`, `zh-Hant`, `en-x-foo-bar` (`@leyyo/i18n-locale`). */
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 
 /** What a check is about, for its errors. */
 interface Subject {

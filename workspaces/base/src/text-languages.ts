@@ -67,7 +67,7 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
           'A language is not a code of ISO 639-1',
           {
             language: code,
-            hint: 'Languages are the two-letter codes of ISO 639-1 (LanguageCodeItems of @leyyo/core); regions and scripts come later.',
+            hint: 'The languages of a text server are the two-letter codes of ISO 639-1 (LanguageCodeItems of @leyyo/core); locales (pt-BR) are texts of their own, kept by @leyyo/i18n-locale.',
             fix: `Replace ${code} with a code of LanguageCodeItems, e.g. 'tr' for 'tr-TR'.`,
           },
         );

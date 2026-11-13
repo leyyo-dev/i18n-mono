@@ -30,6 +30,9 @@ Workspaces (all share one version):
   the notifier of the server (`x-be-component`).
 - `workspaces/broker`: `@leyyo/i18n-broker`, changes over a broker: topics per catalog, entity and
   bundle, the listeners of a service, the publisher of the server (`x-be-component`).
+- `workspaces/locale`: `@leyyo/i18n-locale`, regions, scripts and custom locales over the
+  languages of leyyo/core: registration, `Accept-Language` negotiation, `Content-Language`, the
+  fallback chain of texts (`x-be-component`).
 
 The design and its decisions are in `docs/design.md`. The text server itself is built later in
 impala-rd.

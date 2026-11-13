@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-http",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "The HTTP channel of the Leyyo text client: reading a text server and sending resources to it",
   "keywords": [
     "leyyo",
@@ -55,14 +55,14 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^4.1.143",
-    "@leyyo/http": "^4.1.22",
+    "@leyyo/core": "^4.1.217",
+    "@leyyo/http": "^4.1.31",
     "@leyyo/i18n": "^0.1.0",
     "@leyyo/i18n-client": "^0.1.0"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.143",
-    "@leyyo/http": "^4.1.22",
+    "@leyyo/core": "^4.1.217",
+    "@leyyo/http": "^4.1.31",
     "@leyyo/i18n": "*",
     "@leyyo/i18n-client": "*"
   }

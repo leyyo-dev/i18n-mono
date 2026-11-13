@@ -19,6 +19,7 @@ with produced texts only. Here are only the contract it serves and the side of t
 | `@leyyo/i18n-cache`   | the shared cache of the client over `@leyyo/cache`                                                    |
 | `@leyyo/i18n-webhook` | changes over webhooks: the routes of a service, the notifier of a server (`/notifier`)                |
 | `@leyyo/i18n-broker`  | changes over a broker: the listeners of a service, the publisher of a server (`/server`)              |
+| `@leyyo/i18n-locale`  | regions, scripts and custom locales over the languages of leyyo/core (section 7)                      |
 
 Each package needs only what its channel needs; the client depends on `@leyyo/core` and
 `@leyyo/i18n` only. `@leyyo/i18n-server` (versions up to 0.1.5) is no longer made.
@@ -176,9 +177,9 @@ with several pods the client needs a shared cache or a broker.
 ## 6. Languages
 
 Decided 2026-11-09 (roadmap item [18] of leyyo/common-mono). A language is a code of ISO 639-1
-(`LanguageCode` of `@leyyo/core`, 183 codes); regions and scripts (`pt-BR`, `zh-Hant`) come in a
-later phase. A text server sets them at start; `textLanguages` of `@leyyo/i18n` checks and applies
-them.
+(`LanguageCode` of `@leyyo/core`, 183 codes); regions, scripts and custom locales are the business
+of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `textLanguages` of
+`@leyyo/i18n` checks and applies them.
 
 | Setting       | Rule                                                | Where it acts                                  |
 | ------------- | --------------------------------------------------- | ---------------------------------------------- |
@@ -199,10 +200,59 @@ them.
 - `GET /leyyo/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
   language with it before a plain read, so `az` and `tr` share their cache.
 
-## 7. Open
+## 7. Locales
+
+Decided with the user on 2026-11-14 (postponed on 2026-11-09): regions, scripts and custom locales
+come with `@leyyo/i18n-locale`. leyyo/core stays on the languages of ISO 639-1; only an application
+that installs and attaches the package gets locales (thin core, growing edges).
+
+- Standard BCP 47 tags (`pt-BR`, `zh-Hant`, `sr-Latn-RS`) are taken without registering, checked
+  and written canonical with `Intl.Locale`: language lowercase, script title case, region
+  uppercase, private-use lowercase.
+- Anything else is a custom locale in the private-use form, `en-x-foo-bar`:
+  `locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] })`. Another form
+  (`en-Foo-Bar`) is refused with `leyyo.i18n.invalid-locale`, whose fix gives the `-x-` form; a
+  standard tag needs no registration and is refused the same way. A tag is registered once, in any
+  spelling (`leyyo.i18n.duplicate-locale`, never an overwrite), and only at startup: after the
+  first negotiation or text lookup `leyyo.i18n.locale-late`.
+- Aliases match only incoming headers (`Accept-Language: en-Foo-Bar`); texts, the call and
+  `Content-Language` carry the canonical tag. An alias is unique and never a registered tag
+  (`leyyo.i18n.duplicate-locale-alias`).
+- The fallback chain of a text: `pt-BR-x-legal` → `pt-BR` → `pt` → the default language of the
+  application (`callLanguage.default`, with its own shorter forms); a `parent` given at
+  registration replaces the shorter forms of a custom locale.
+- Negotiation (`locales.negotiate`, `@HttpLocale()` of `@leyyo/i18n-locale/http`) takes the
+  closest allowed locale to the caller's choices, by their `q` and order: the tag, its shorter
+  forms, then a locale of the same language; else the default language (the first allowed one
+  when the default is not allowed). Without `allowed` the first choice is taken as it is; an
+  unregistered custom tag of a caller is its standard part.
+- The call holds both: `callLanguage.setLocale(tag)` of leyyo/core (added 4.1.217) sets the locale
+  (`leyyo.core.Call.locale`) and its language (`zh` for `zh-Hant-TW`). Code that does not use the
+  package keeps reading `callLanguage.value`, the language; texts (`texts.find`), error texts,
+  the error answers of leyyo/server-mono and the template helpers read `callLanguage.locale`,
+  which is the language when no locale was set. `@HttpLocale()` answers with `Content-Language`,
+  the canonical tag.
+- Formatting: `Intl` takes the full locale and ignores its private-use part (`pt-BR-x-legal`
+  formats as `pt-BR`); `locales.format(tag)` gives a custom locale's parent's formatting.
+
+### 7.1 Texts per locale
+
+A locale's texts are a layer over its language, never a copy of it:
+
+- In files: a file of its own next to the language files, named after the canonical tag
+  (`assets/i18n/pt-BR.json`, `assets/i18n/en-x-foo-bar.json`), holding only the texts that differ.
+  `@leyyo/common-i18n` reads every file as the texts of its name already; `locales.attach()`
+  checks that every name is a canonical tag and a custom one is registered
+  (`leyyo.i18n.locale-file`), and sets the fallback chain of `texts` (`texts.useFallback`, the one
+  seam added to `@leyyo/common-i18n`), so `texts.find` and `texts.entries` take each text from the
+  first locale of the chain that has it.
+- In the text store: a text's languages hold locales as further keys
+  (`{ "pt": "Código", "pt-BR": "Cód." }`); `textCheck` takes the private-use form too. The
+  languages of a text server (`textLanguages`: `editable`, `publishable`) stay on ISO 639-1 until
+  the text server of impala-rd takes locales.
+
+## 8. Open
 
 - The text server itself: in impala-rd, later (the user, 2026-11-10; `~/projects/impala-rd/i18n.md`).
-- Regions and scripts (`pt-BR`, `zh-Hant`) in the language codes: postponed by the user on
-  2026-11-09.
 - Filtering on the broker (routing keys, subjects, filter policies) instead of the client, once
   broker-mono has it.

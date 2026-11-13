@@ -20,7 +20,8 @@ export class TextNotFoundError extends NotFoundError {}
 
 /**
  * A text written in a language that is not a code of ISO 639-1 (`foobar`); `path` names the
- * field. Regions and scripts (`pt-BR`) are not taken yet.
+ * field. The languages of a text server stay on ISO 639-1; locales (`pt-BR`) are
+ * `@leyyo/i18n-locale`'s.
  */
 @ErrorDef({
   message: 'The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}',
