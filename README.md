@@ -16,7 +16,7 @@
 
 The text client of the Leyyo platform: the contract of a text server and how services read, cache and follow its texts
 
-Workspaces (all share one version):
+Workspaces (each versions on its own):
 
 - `workspaces/base`: `@leyyo/i18n`, the produced texts (catalog, bundle, resource), their checks,
   the languages, the topics, the HTTP contracts and the request headers of the HTTP channels
