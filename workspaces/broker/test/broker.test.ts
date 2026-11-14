@@ -1,29 +1,25 @@
-import { afterAll, describe, expect, it } from 'vitest';
-import { config, hub, testResets, type ConfigSource } from '@leyyo/core';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { config, envSource, hub, testResets } from '@leyyo/core';
 import { brokerHubTopics } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
 import type { TextDoc } from '@leyyo/i18n';
-import { textClient, textHub, type TextReader } from '@leyyo/i18n-client';
+import { textClient, textHub } from '@leyyo/i18n-client';
+import { textReaderOf } from '@leyyo/i18n-client/testing';
 import { brokerTextSender } from '@leyyo/i18n-broker';
 import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
 
-const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
-
-const wait = (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+const source = envSource({ env: {} });
 
 /** Waits until the check holds, at most a second. */
-const until = async (check: () => boolean): Promise<void> => {
-  for (let i = 0; i < 100 && !check(); i++) {
-    await wait(10);
-  }
-};
+const until = (check: () => boolean): Promise<void> =>
+  vi.waitFor(
+    () => {
+      expect(check()).toBe(true);
+    },
+    { timeout: 1000, interval: 10 },
+  );
 
-const reader: TextReader = {
-  languages: () =>
-    Promise.resolve({ publishable: ['tr', 'en'] as const, default: 'en' as const, aliases: {} }),
+const reader = textReaderOf({
   bundles: (names) =>
     Promise.resolve(
       names.includes('company.p.web')
@@ -32,10 +28,7 @@ const reader: TextReader = {
     ),
   catalogs: (names) =>
     Promise.resolve(Object.fromEntries(names.map((n): [string, TextDoc] => [n, { x: { tr: n } }]))),
-  catalogTexts: () => Promise.resolve({}),
-  resources: () => Promise.resolve({}),
-  resourceTexts: () => Promise.resolve({}),
-};
+});
 
 afterAll(async () => {
   await testResets.$testRun();

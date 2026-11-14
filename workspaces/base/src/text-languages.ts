@@ -130,7 +130,13 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     if ((settings.publishable as readonly string[]).includes(code)) {
       return code as LanguageCode;
     }
-    return settings.aliases?.[code as LanguageCode] ?? settings.default;
+    const aliases = settings.aliases;
+    // Only an own alias: `constructor` or `toString` of the prototype is never a language.
+    const alias =
+      aliases !== undefined && Object.hasOwn(aliases, code)
+        ? aliases[code as LanguageCode]
+        : undefined;
+    return alias ?? settings.default;
   }
 
   map(settings: TextLanguages): TextLanguageMap {

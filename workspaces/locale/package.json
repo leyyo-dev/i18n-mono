@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-locale",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Locales for the Leyyo platform: regions, scripts and custom locales (en-x-foo-bar) over the languages of leyyo/core as its language policy, Accept-Language negotiation and the fallback chain of texts",
   "keywords": [
     "leyyo",
@@ -56,13 +56,13 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^4.1.218",
-    "@leyyo/common-i18n": "^4.1.218"
+    "@leyyo/core": "^4.1.220",
+    "@leyyo/common-i18n": "^4.1.220"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.218",
-    "@leyyo/common-i18n": "^4.1.218",
-    "@leyyo/common-http": "^4.1.218",
+    "@leyyo/core": "^4.1.220",
+    "@leyyo/common-i18n": "^4.1.220",
+    "@leyyo/common-http": "^4.1.220",
     "@leyyo/server": "^4.1.62"
   }
 }

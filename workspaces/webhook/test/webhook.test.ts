@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   config,
+  DeveloperError,
+  envSource,
   Fqn,
+  UnauthorizedError,
+  UnprocessableContentError,
   provider,
   testResets,
-  type ConfigSource,
   type HandlerContext,
 } from '@leyyo/core';
-import { HttpClient } from '@leyyo/http';
+import { HttpClient, httpClients } from '@leyyo/http';
 import { FetchProvider } from '@leyyo/http-fetch';
 import {
   textCheck,
@@ -26,12 +29,12 @@ import {
 } from '@leyyo/i18n';
 import { textClient } from '@leyyo/i18n-client';
 import { httpTextReader, httpTextSender, textHttpAuth } from '@leyyo/i18n-http';
-import { textWebhookApi } from '@leyyo/i18n-webhook';
+import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
 
-const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
+const source = envSource({ env: {} });
 const heard: TextCatalogsChange[] = [];
 
 // Routes under /leyyo/ need an FQN in Leyyo's scope.
@@ -139,6 +142,7 @@ beforeAll(async () => {
       ReadController,
       ResourceController,
       textWebhookApi({
+        auth: textWebhookAuth.apiKey('secret'),
         onCatalogs: (change) => {
           heard.push(change);
         },
@@ -199,5 +203,61 @@ describe('[1.1] over HTTP', () => {
     expect(
       await textClient.resourcePlain('company.p.Product', ['3425678|03', 'none'], 'tr', {}),
     ).toEqual({ '3425678|03': { name: 'Bmw 316 XU' } });
+  });
+});
+
+describe('[1.2] security of the webhook', () => {
+  const post = (path: string, body: unknown, key?: string): Promise<unknown> =>
+    httpClients
+      .get('orders')
+      .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } })
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+
+  it('[1.2.1] the webhook does not open without auth, nor with an empty key', () => {
+    expect(() =>
+      textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
+    ).toThrow(DeveloperError);
+    expect(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0])).toThrow(
+      DeveloperError,
+    );
+    expect(() => textWebhookAuth.apiKey('')).toThrow(DeveloperError);
+  });
+
+  it('[1.2.2] a call without the key or with another one is refused with 401', async () => {
+    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
+    const count = heard.length;
+    const body = { catalogs: { 'company.p.Task#properties': { code: { en: 'Hacked' } } } };
+    expect(await post('/leyyo/catalogs', body)).toBeInstanceOf(UnauthorizedError);
+    expect(await post('/leyyo/catalogs', body, 'wrong')).toBeInstanceOf(UnauthorizedError);
+    expect(await post('/leyyo/bundles', { bundle: 'company.p.web', catalogs: [] })).toBeInstanceOf(
+      UnauthorizedError,
+    );
+    expect(heard.length).toBe(count);
+    expect(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {})).not.toEqual({
+      'company.p.Task#properties': { code: 'Hacked' },
+    });
+  });
+
+  it('[1.2.3] a malformed change is refused with 422 and never reaches the prototype', async () => {
+    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
+    const count = heard.length;
+    const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
+    for (const body of [
+      { catalogs: { 'company.p.Polluted': polluted } },
+      { catalogs: { 'company.p.Task#properties': null } },
+      { catalogs: null },
+    ]) {
+      expect(await post('/leyyo/catalogs', body, 'secret')).toBeInstanceOf(
+        UnprocessableContentError,
+      );
+    }
+    expect(
+      await post('/leyyo/resources', { entity: 'company.p.P', values: { '1': null } }, 'secret'),
+    ).toBeInstanceOf(UnprocessableContentError);
+    expect(heard.length).toBe(count);
+    expect(({} as Record<string, unknown>)['company.p.Polluted']).toBeUndefined();
   });
 });

@@ -1,31 +1,27 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { config, testResets, type ConfigSource } from '@leyyo/core';
+import { config, envSource, testResets } from '@leyyo/core';
 import { CacheMemory } from '@leyyo/cache/testing';
 import type { TextDoc } from '@leyyo/i18n';
 import { textClient, type TextReader } from '@leyyo/i18n-client';
+import { textReaderOf } from '@leyyo/i18n-client/testing';
 import { textCacheOf } from '@leyyo/i18n-cache';
 
-const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
+const source = envSource({ env: {} });
 
 /** A reader that counts its catalog reads. */
-const readerOf = (calls: string[]): TextReader => ({
-  languages: () =>
-    Promise.resolve({ publishable: ['tr', 'en'] as const, default: 'en' as const, aliases: {} }),
-  bundles: () => Promise.resolve({}),
-  catalogs: (names) => {
-    calls.push(names.join(','));
-    return Promise.resolve(
-      Object.fromEntries(
-        names
-          .filter((n) => n !== 'company.none')
-          .map((n): [string, TextDoc] => [n, { a: { tr: n } }]),
-      ),
-    );
-  },
-  catalogTexts: () => Promise.resolve({}),
-  resources: () => Promise.resolve({}),
-  resourceTexts: () => Promise.resolve({}),
-});
+const readerOf = (calls: string[]): TextReader =>
+  textReaderOf({
+    catalogs: (names) => {
+      calls.push(names.join(','));
+      return Promise.resolve(
+        Object.fromEntries(
+          names
+            .filter((n) => n !== 'company.none')
+            .map((n): [string, TextDoc] => [n, { a: { tr: n } }]),
+        ),
+      );
+    },
+  });
 
 afterAll(async () => {
   await testResets.$testRun();

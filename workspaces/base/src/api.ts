@@ -136,12 +136,12 @@ export class TextReadApi {
   }
 }
 
-/** Catalogs that changed. */
+/** Catalogs that changed; the receiver checks them with `textCheck.catalogsChange`. */
 export class CatalogsChangeInput implements TextCatalogsChange {
   @Body() @Field('unknown') catalogs!: Record<string, TextDoc>;
 }
 
-/** Resources of an entity that changed. */
+/** Resources of an entity that changed; the receiver checks them with `textCheck.resourcesChange`. */
 export class ResourcesChangeInput implements TextResourcesChange {
   @Body() @Field('text') entity!: string;
   @Body() @Field('unknown') values!: Record<string, TextDoc>;
@@ -154,9 +154,10 @@ export class BundleChangeInput implements TextBundleChange {
 }
 
 /**
- * The webhook of a service: a text server calls it with what changed (`@leyyo/i18n-http` serves
- * it with `textWebhookApi`, and sends to it with `webhookTextNotifier`). Its prefix and security
- * are the application's.
+ * The webhook of a service: a text server calls it with what changed (`@leyyo/i18n-webhook` serves
+ * it with `textWebhookApi`, and `@leyyo/i18n-webhook/notifier` sends to it with
+ * `webhookTextNotifier`). Its prefix is the
+ * application's; `textWebhookApi` refuses a call its `auth` does not take.
  */
 @HttpApi('/leyyo')
 export class TextChangeApi {

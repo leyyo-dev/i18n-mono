@@ -42,7 +42,7 @@ class CacheTextShared implements TextSharedCache {
 
 /**
  * The shared cache of the text client over a cache of `@leyyo/cache`:
- * `textClient.configure({ mode: 'server', http: 'texts', cache: textCacheOf('main') })`.
+ * `textClient.configure({ mode: 'server', reader: httpTextReader('texts'), cache: textCacheOf('main') })`.
  * @throws {DeveloperError} on first use, `leyyo.cache.not-found` when no cache is attached under
  * the name.
  */

@@ -43,8 +43,9 @@ npm install @leyyo/i18n-webhook @leyyo/i18n @leyyo/core
 
 ```ts
 // The service: POST /leyyo/catalogs, /leyyo/resources, /leyyo/bundles under its context path.
-import { textWebhookApi } from '@leyyo/i18n-webhook';
+import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
 textWebhookApi({
+  auth: textWebhookAuth.apiKey(key), // required: the key the notifier sends
   onCatalogs: (change) =>
     log.info('texts changed', { names: Object.keys(change.catalogs).join(', ') }),
 });
@@ -64,5 +65,9 @@ server.notify(
 - A catalog wanted alone and through a bundle is sent once; resources go at most 100 per call.
 - A webhook reaches one pod: with several pods, give the client a shared cache
   (`@leyyo/i18n-cache`) or use a broker (`@leyyo/i18n-broker`).
-- The security of the routes is the application's; the notifier sends `headers` and the client's
-  token.
+- The webhook fails closed: it does not open without `auth`, and a call `auth` does not take is
+  answered with 401. `textWebhookAuth.apiKey(key, header?)` checks the `Api-Key` header (the one
+  `textHttpAuth.apiKey(key)` of the notifier sends) in constant time; any other check is a function
+  of the request headers (names in lower case): `auth: (headers) => ...`.
+- A change is checked (`textCheck` of `@leyyo/i18n`) before it is applied; a malformed one is
+  answered with 422.

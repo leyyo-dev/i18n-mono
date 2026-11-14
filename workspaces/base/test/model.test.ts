@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   InvalidTextError,
   textCheck,
+  textLanguages,
   textResolver,
   textTopics,
   type TextCatalog,
@@ -84,6 +85,46 @@ describe('[2.1] checks', () => {
       InvalidTextError,
     );
   });
+
+  it('[2.1.6] a change is checked: names, languages and keys, never a key of the prototype', () => {
+    const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
+    const catalogs = { 'company.p.Task#properties': { code: { tr: 'Kod' } }, 'company.x': {} };
+    expect(textCheck.catalogsChange({ catalogs })).toEqual({ catalogs });
+    for (const bad of [
+      null,
+      {},
+      { catalogs: null },
+      { catalogs: { 'company.p.X': null } },
+      { catalogs: { 'company.p.X': polluted } },
+      { catalogs: { 'company.p.X': JSON.parse('{"__proto__":{"tr":"x"}}') as unknown } },
+      { catalogs: { 'company.p.X': { constructor: { tr: 'x' } } } },
+      { catalogs: { 'company.p.X': { k: { tr: 7 } } } },
+      { catalogs: { __proto__x: {} } },
+    ]) {
+      expect(() => textCheck.catalogsChange(bad)).toThrow(InvalidTextError);
+    }
+    const values = { '3|01': { name: { tr: 'A' } }, '4|01': {} };
+    expect(textCheck.resourcesChange({ entity: 'company.p.Product', values })).toEqual({
+      entity: 'company.p.Product',
+      values,
+    });
+    expect(() => textCheck.resourcesChange({ entity: 'company.p.Product' })).toThrow(
+      InvalidTextError,
+    );
+    expect(() =>
+      textCheck.resourcesChange({ entity: 'company.p.Product', values: { k: polluted } }),
+    ).toThrow(InvalidTextError);
+    expect(() => textCheck.resourcesChange({ values })).toThrow(InvalidTextError);
+    expect(textCheck.bundleChange({ bundle: 'company.p.web', catalogs: ['company.p.A'] })).toEqual({
+      bundle: 'company.p.web',
+      catalogs: ['company.p.A'],
+    });
+    expect(() => textCheck.bundleChange({ bundle: 'company.p.web' })).toThrow(InvalidTextError);
+    expect(() => textCheck.catalog({ ...task, values: { constructor: { tr: 'x' } } })).toThrow(
+      InvalidTextError,
+    );
+    expect(Object.prototype).not.toHaveProperty('k');
+  });
 });
 
 describe('[2.3] texts and topics', () => {
@@ -91,6 +132,20 @@ describe('[2.3] texts and topics', () => {
     const doc = { a: { tr: 'A-tr', en: 'A-en' }, b: { en: 'B-en' }, c: { de: 'C-de' } };
     expect(textResolver.plain(doc, 'tr-TR', 'en')).toEqual({ a: 'A-tr', b: 'B-en' });
     expect(textResolver.plain(doc, 'tr')).toEqual({ a: 'A-tr' });
+  });
+
+  it('[2.3.3] a text of a language is only its own, never a member of the prototype', () => {
+    const doc = { a: { en: 'A-en' } };
+    expect(textResolver.plain(doc, 'toString')).toEqual({});
+    expect(textResolver.plain(doc, 'constructor', 'hasOwnProperty')).toEqual({});
+  });
+
+  it('[2.3.4] an alias is only an own one; a name of the prototype gets the default', () => {
+    const map = { publishable: ['tr', 'en'], default: 'en', aliases: { az: 'tr' } } as const;
+    expect(textLanguages.resolve('az', map)).toBe('tr');
+    expect(textLanguages.resolve('constructor', map)).toBe('en');
+    expect(textLanguages.resolve('__proto__', map)).toBe('en');
+    expect(textLanguages.resolve('toString', map)).toBe('en');
   });
 
   it('[2.3.2] topics are lowercase kebab-case segments of the name', () => {

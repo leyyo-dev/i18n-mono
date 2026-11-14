@@ -3,8 +3,8 @@ import { DeveloperError } from '@leyyo/core';
 /**
  * Headers sent with every request of a text channel, made per request: an API key, a signature,
  * anything the target wants. A token goes as `tokenProvider` of the `HttpClient` instead (it
- * makes the JWT for each request and writes `Authorization: Bearer ...`); `Authorization` and the
- * correlation header are written only by the client, which refuses them here.
+ * makes the JWT for each request and writes `Authorization: Bearer ...`). The headers the channel
+ * writes itself (`Content-Type`, `Content-Length`, `Host`) are refused here.
  */
 export type TextHttpHeaders = () =>
   Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;

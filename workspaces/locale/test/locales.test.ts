@@ -9,6 +9,7 @@ import {
   ConflictError,
   defineEnricher,
   DeveloperError,
+  envSource,
   ErrorDef,
   errorTexts,
   Fqn,
@@ -17,7 +18,6 @@ import {
   packageAssets,
   provider,
   testResets,
-  type ConfigSource,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 import { contract, Get, HttpApi } from '@leyyo/common-http';
@@ -328,7 +328,7 @@ describe('[1.8] texts per locale', () => {
   });
 });
 
-const source: ConfigSource = { name: 'test', keys: () => [], get: () => undefined };
+const source = envSource({ env: {} });
 
 @ErrorDef({ message: 'Order {{orderId}} is locked', fqn: 'acme.shop.OrderLockedError' })
 class OrderLockedError extends ConflictError {}

@@ -1,4 +1,4 @@
-import type { TextDoc, TextPlain } from './types.ts';
+import type { TextDoc, TextPlain, TextValue } from './types.ts';
 
 /** Turns texts in every language into the texts of one language. */
 export interface TextResolver {
@@ -15,12 +15,19 @@ class TextResolverImpl implements TextResolver {
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(doc)) {
       const text =
-        value[language] ?? value[base] ?? (fallback === undefined ? undefined : value[fallback]);
+        this._own(value, language) ??
+        this._own(value, base) ??
+        (fallback === undefined ? undefined : this._own(value, fallback));
       if (text !== undefined) {
         out[key] = text;
       }
     }
     return out;
+  }
+
+  /** The text of a language, only when the value has it itself (never `toString` of its prototype). */
+  private _own(value: TextValue, language: string): string | undefined {
+    return Object.hasOwn(value, language) ? value[language] : undefined;
   }
 }
 

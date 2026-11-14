@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   DeveloperError,
   ErrorDef,
@@ -8,8 +8,8 @@ import {
   type HubTopics,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
-import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
-import { textClient, type TextQuery, type TextReader } from '@leyyo/i18n-client';
+import { InvalidTextError, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
+import { textClient, textHub, type TextQuery, type TextReader } from '@leyyo/i18n-client';
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
 class FakeReader implements TextReader {
@@ -181,6 +181,53 @@ describe('[1.2] changes', () => {
       },
     });
   });
+  it('[1.2.3] a source keeps the names of the server as keys, never reaching the prototype', async () => {
+    const reader = new FakeReader();
+    reader.catalogsOf['company.p.web'] = {
+      'company.p.Polluted': JSON.parse('{"k":{"__proto__":"x"}}') as TextDoc,
+    };
+    textClient.configure({ mode: 'server', reader });
+    try {
+      const loaded = await textClient.source(['company.p.web']).load();
+      expect(({} as Record<string, unknown>)['company.p.Polluted']).toBeUndefined();
+      expect(loaded['__proto__']?.['company.p.Polluted']).toEqual({ k: 'x' });
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)['company.p.Polluted'];
+    }
+  });
+
+  it('[1.2.4] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const bad: unknown[] = [{ catalogs: { 'company.p.Task#properties': null } }, {}];
+    for (const change of bad) {
+      await expect(
+        textClient.applyCatalogs(change as Parameters<typeof textClient.applyCatalogs>[0]),
+      ).rejects.toBeInstanceOf(InvalidTextError);
+    }
+    await expect(
+      textClient.applyCatalogs({
+        catalogs: JSON.parse('{"company.p.Task#properties":{"k":{"__proto__":"x"}}}') as Record<
+          string,
+          TextDoc
+        >,
+      }),
+    ).rejects.toBeInstanceOf(InvalidTextError);
+    await expect(
+      textClient.applyResources({
+        entity: 'company.P',
+        values: { '1': null as unknown as TextDoc },
+      }),
+    ).rejects.toBeInstanceOf(InvalidTextError);
+    await expect(
+      textClient.applyBundle({ bundle: 'company.p.web' } as Parameters<
+        typeof textClient.applyBundle
+      >[0]),
+    ).rejects.toBeInstanceOf(InvalidTextError);
+    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({
+      'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
+    });
+  });
 });
 
 describe('[1.3] modes and setup', () => {
@@ -237,6 +284,9 @@ describe('[1.5] the texts of common-i18n', () => {
     class OrderLockedError extends UnprocessableContentError {}
     textClient.configure({ mode: 'server', reader: new FakeReader() });
     texts.useRemote(textClient.source(['company.p.web'], { isLive: true }));
+    onTestFinished(() => {
+      texts.$testReset();
+    });
     await texts.loadRemote();
     expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe('Sipariş 7 kilitli');
     expect(texts.find('company.p.Task', 'property.code', { language: 'en' })).toBe('Task no');
@@ -244,10 +294,12 @@ describe('[1.5] the texts of common-i18n', () => {
     await textClient.applyCatalogs({
       catalogs: { 'company.p#errors': { OrderLockedError: { tr: 'Sipariş {{id}} başkasında' } } },
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe('Sipariş 7 başkasında');
+    await vi.waitFor(() => {
+      expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe(
+        'Sipariş 7 başkasında',
+      );
+    });
     await textClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
-    texts.$testReset();
   });
 
   it('[1.5.2] a source that is not live is loaded only on demand', async () => {
@@ -284,6 +336,11 @@ describe('[1.6] through the hub', () => {
     textClient.configure({ mode: 'server', reader });
     hub.useTopics(topics);
     await hub.start();
+    onTestFinished(async () => {
+      texts.$testReset();
+      await hub.stop();
+      hub.$testReset();
+    });
     texts.useRemote(textClient.source(['company.q.web'], { isLive: true }));
     await texts.loadRemote();
     await vi.waitFor(() => {
@@ -297,8 +354,51 @@ describe('[1.6] through the hub', () => {
     await vi.waitFor(() => {
       expect(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en')).toBe('Order 3 is held');
     });
-    texts.$testReset();
-    await hub.stop();
-    hub.$testReset();
+  });
+});
+
+describe('[1.7] malformed messages', () => {
+  it('[1.7.1] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
+    let deliver:
+      ((topic: string, key: string | undefined, data: unknown) => Promise<void>) | undefined;
+    const topics: HubTopics = {
+      subscribe: (_list, handler) => {
+        deliver = handler;
+        return Promise.resolve(() => Promise.resolve());
+      },
+    };
+    const heard: unknown[] = [];
+    textClient.configure({ mode: 'server', reader: new FakeReader() });
+    hub.useTopics(topics);
+    await hub.start();
+    const listening = await textHub.listenCatalogs(['company.p.TaskStatus'], (c) => {
+      heard.push(c);
+    });
+    onTestFinished(async () => {
+      await listening.stop();
+      await hub.stop();
+      hub.$testReset();
+    });
+    await vi.waitFor(() => {
+      expect(deliver).toBeDefined();
+    });
+    const topic = 'company.p.task-status.i18n-catalog-changed';
+    // Without a writer the logger of leyyo/core writes to the console: the drop is a warning.
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+      failed.mockRestore();
+    });
+    await deliver?.(topic, 'company.p.TaskStatus', {});
+    await deliver?.(topic, 'company.p.TaskStatus', { catalogs: { 'company.p.TaskStatus': null } });
+    const lines = [...warned.mock.calls, ...failed.mock.calls].map((c) => String(c[0])).join('');
+    expect(lines.split('a malformed text change was dropped').length).toBe(3);
+    expect(lines).not.toContain('a hub topic listener failed');
+    expect(heard).toEqual([]);
+    await deliver?.(topic, 'company.p.TaskStatus', {
+      catalogs: { 'company.p.TaskStatus': { todo: { en: 'To do' } } },
+    });
+    expect(heard).toEqual([{ 'company.p.TaskStatus': { todo: { en: 'To do' } } }]);
   });
 });

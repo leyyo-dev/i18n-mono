@@ -1,6 +1,16 @@
 import { InvalidTextError } from './errors.ts';
 import { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
-import type { TextBundle, TextCatalog, TextVariations, TextResource, TextValue } from './types.ts';
+import type {
+  TextBundle,
+  TextBundleChange,
+  TextCatalog,
+  TextCatalogsChange,
+  TextDoc,
+  TextResource,
+  TextResourcesChange,
+  TextValue,
+  TextVariations,
+} from './types.ts';
 
 /** Keys a read never takes as criteria: the language and the paging of a list. */
 const RESERVED_QUERY: ReadonlySet<string> = new Set([
@@ -14,6 +24,8 @@ const RESERVED_QUERY: ReadonlySet<string> = new Set([
 const CATALOG_NAME = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+(#[a-z][a-z0-9-]*)?$/;
 /** A language or a locale: `tr`, `en`, `tr-TR`, `zh-Hant`, `en-x-foo-bar` (`@leyyo/i18n-locale`). */
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
+/** Keys a text never has: names of every JavaScript object, which would reach its prototype. */
+const OBJECT_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** What a check is about, for its errors. */
 interface Subject {
@@ -41,6 +53,23 @@ export interface TextCheck {
    * @throws {InvalidTextError} when it breaks the model.
    */
   resource(value: unknown): TextResource;
+  /**
+   * Catalogs that changed, as a broker or a webhook brings them, checked: catalog names, and each
+   * catalog a `TextDoc` (`{}` when removed).
+   * @throws {InvalidTextError} when it breaks the model.
+   */
+  catalogsChange(value: unknown): TextCatalogsChange;
+  /**
+   * Resources of an entity that changed, checked: the entity, and each resource a `TextDoc` by its
+   * key (`{}` when removed).
+   * @throws {InvalidTextError} when it breaks the model.
+   */
+  resourcesChange(value: unknown): TextResourcesChange;
+  /**
+   * A bundle that changed, checked: its name without `#` and the catalog names it holds now.
+   * @throws {InvalidTextError} when it breaks the model.
+   */
+  bundleChange(value: unknown): TextBundleChange;
   /**
    * The variations of a read from its query: every key but the reserved ones (`language`, `lang`,
    * `names`, `limit`, `offset`), with all its values (`?device=mobile&device=tablet`).
@@ -103,6 +132,42 @@ class TextCheckImpl implements TextCheck {
     return { entity, key, values: this._values(body, subject) };
   }
 
+  catalogsChange(value: unknown): TextCatalogsChange {
+    const body = this._object(value, { kind: 'catalog', name: '?' }, '$');
+    const catalogs = this._object(body['catalogs'], { kind: 'catalog', name: '?' }, 'catalogs');
+    const checked: Record<string, TextDoc> = {};
+    for (const [name, doc] of Object.entries(catalogs)) {
+      const subject: Subject = { kind: 'catalog', name };
+      if (!CATALOG_NAME.test(name)) {
+        this._fail(subject, `catalogs.${name}`, 'an FQN, with a part after # when it has one');
+      }
+      checked[name] = this._doc(doc, subject, `catalogs.${name}`);
+    }
+    return { catalogs: checked };
+  }
+
+  resourcesChange(value: unknown): TextResourcesChange {
+    const body = this._object(value, { kind: 'resource', name: '?' }, '$');
+    const entity = typeof body['entity'] === 'string' ? body['entity'] : '';
+    if (entity === '') {
+      this._fail({ kind: 'resource', name: '?' }, 'entity', "the entity's FQN or URN");
+    }
+    const values = this._object(body['values'], { kind: 'resource', name: entity }, 'values');
+    const checked: Record<string, TextDoc> = {};
+    for (const [key, doc] of Object.entries(values)) {
+      const subject: Subject = { kind: 'resource', name: `${entity}:${key}` };
+      this._key(key, subject, `values.${key}`);
+      checked[key] = this._doc(doc, subject, `values.${key}`);
+    }
+    return { entity, values: checked };
+  }
+
+  bundleChange(value: unknown): TextBundleChange {
+    const body = this._object(value, { kind: 'bundle', name: '?' }, '$');
+    const { name, catalogs } = this.bundle({ name: body['bundle'], catalogs: body['catalogs'] });
+    return { bundle: name, catalogs };
+  }
+
   variations(query: Readonly<Record<string, unknown>>): TextVariations {
     const out: Record<string, string[]> = {};
     for (const [key, raw] of Object.entries(query)) {
@@ -134,6 +199,7 @@ class TextCheckImpl implements TextCheck {
     const checked: Record<string, TextValue> = {};
     for (const [key, text] of Object.entries(values)) {
       const path = `values.${key}`;
+      this._key(key, subject, path);
       const entry = this._object(text, subject, path);
       if ('$ref' in entry) {
         this._fail(subject, path, 'texts come as the text server produced them, without $ref');
@@ -149,7 +215,34 @@ class TextCheckImpl implements TextCheck {
     if (entries.length === 0) {
       this._fail(subject, path, 'a text in at least one language');
     }
-    for (const [language, text] of entries) {
+    this._languages(entry, subject, path);
+    return entry as TextValue;
+  }
+
+  /** Resolved texts by key, each in the languages it has (none when not published in any). */
+  private _doc(value: unknown, subject: Subject, path: string): TextDoc {
+    const doc = this._object(value, subject, path);
+    const checked: Record<string, TextValue> = {};
+    for (const [key, text] of Object.entries(doc)) {
+      const at = `${path}.${key}`;
+      this._key(key, subject, at);
+      const entry = this._object(text, subject, at);
+      this._languages(entry, subject, at);
+      checked[key] = entry as TextValue;
+    }
+    return checked;
+  }
+
+  /** A key of a text: not empty, never a name of every JavaScript object (`__proto__`). */
+  private _key(key: string, subject: Subject, path: string): void {
+    if (key === '' || OBJECT_KEYS.has(key)) {
+      this._fail(subject, path, 'a key, not empty and not __proto__, constructor or prototype');
+    }
+  }
+
+  /** Language codes to strings. */
+  private _languages(entry: Record<string, unknown>, subject: Subject, path: string): void {
+    for (const [language, text] of Object.entries(entry)) {
       if (!LANGUAGE.test(language)) {
         this._fail(subject, `${path}.${language}`, 'a language code such as tr or tr-TR');
       }
@@ -157,7 +250,6 @@ class TextCheckImpl implements TextCheck {
         this._fail(subject, `${path}.${language}`, 'a string');
       }
     }
-    return entry as TextValue;
   }
 
   private _object(value: unknown, subject: Subject, path: string): Record<string, unknown> {

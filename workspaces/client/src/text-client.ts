@@ -1,6 +1,7 @@
 import { BaseError, DeveloperError, logger, testResets } from '@leyyo/core';
 import type { RemoteTextSource } from '@leyyo/common-i18n';
 import {
+  textCheck,
   textLanguages,
   TextSourceModeItems,
   type TextBundleChange,
@@ -82,7 +83,7 @@ const ENTITY_PARTS: Readonly<Record<string, string>> = {
 type Entries = Record<string, Record<string, string | Record<string, string>>>;
 
 /**
- * The texts of a service, read from a text server (`@leyyo/i18n-server`) through cache-aside: the
+ * The texts of a service, read from a text server through cache-aside (`cas` rule): the
  * local cache, the shared one when given (`@leyyo/i18n-cache`), then the server through the
  * reader. Without a language a text comes in
  * every published language (`TextDoc`), with one as a plain text: the language is resolved as the
@@ -161,11 +162,21 @@ export interface TextClient {
    * listener that fails is logged. Returns a function that removes it.
    */
   onChange(listener: (names: readonly string[]) => Promise<void> | void): () => void;
-  /** Applies catalogs that changed: kept as the read without variations, the rest cleared. */
+  /**
+   * Applies catalogs that changed: kept as the read without variations, the rest cleared.
+   * @throws {InvalidTextError} of `@leyyo/i18n` when the change breaks the model
+   * (`textCheck.catalogsChange`); nothing is applied then.
+   */
   applyCatalogs(change: TextCatalogsChange): Promise<void>;
-  /** Applies resources that changed, the same way. */
+  /**
+   * Applies resources that changed, the same way.
+   * @throws {InvalidTextError} when the change breaks the model (`textCheck.resourcesChange`).
+   */
   applyResources(change: TextResourcesChange): Promise<void>;
-  /** Applies a bundle that changed: its catalogs now. */
+  /**
+   * Applies a bundle that changed: its catalogs now.
+   * @throws {InvalidTextError} when the change breaks the model (`textCheck.bundleChange`).
+   */
   applyBundle(change: TextBundleChange): Promise<void>;
   /** The catalogs of a bundle, read once and kept; empty for a bundle that does not exist. */
   bundleCatalogs(bundle: string): Promise<readonly string[]>;
@@ -303,17 +314,19 @@ class TextClientImpl implements TextClient {
   source(bundles: readonly string[], options: TextSourceOptions = {}): RemoteTextSource {
     const load = async (): Promise<Record<string, Entries>> => {
       const docs = await this.catalogValues(await this._catalogsOf(bundles), {});
-      const byLanguage: Record<string, Entries> = {};
+      // Every level has no prototype: a name from the server (`__proto__`) is only a key here.
+      const byLanguage: Record<string, Entries> = Object.create(null) as Record<string, Entries>;
       for (const [catalog, doc] of Object.entries(docs)) {
         const [root, part] = this._rootOf(catalog);
         for (const [key, value] of Object.entries(doc)) {
           for (const [language, text] of Object.entries(value)) {
-            const entries = ((byLanguage[language] ??= {})[root] ??= {});
+            const roots = (byLanguage[language] ??= this._bare());
+            const entries = (roots[root] ??= this._bare());
             if (part === undefined) {
               entries[key] = text;
             } else {
               const group = entries[part];
-              (typeof group === 'object' ? group : (entries[part] = {}))[key] = text;
+              (typeof group === 'object' ? group : (entries[part] = this._bare()))[key] = text;
             }
           }
         }
@@ -351,7 +364,8 @@ class TextClientImpl implements TextClient {
     };
   }
 
-  async applyCatalogs(change: TextCatalogsChange): Promise<void> {
+  async applyCatalogs(given: TextCatalogsChange): Promise<void> {
+    const change = textCheck.catalogsChange(given);
     const names = Object.keys(change.catalogs);
     const cache = await this._caches();
     await cache.clear(names.map((n) => keyOf('catalog', n)));
@@ -364,7 +378,8 @@ class TextClientImpl implements TextClient {
     await this._changed(names);
   }
 
-  async applyResources(change: TextResourcesChange): Promise<void> {
+  async applyResources(given: TextResourcesChange): Promise<void> {
+    const change = textCheck.resourcesChange(given);
     const cache = await this._caches();
     const keys = Object.keys(change.values);
     await cache.clear(keys.map((k) => keyOf('resource', change.entity, k)));
@@ -379,7 +394,8 @@ class TextClientImpl implements TextClient {
     );
   }
 
-  async applyBundle(change: TextBundleChange): Promise<void> {
+  async applyBundle(given: TextBundleChange): Promise<void> {
+    const change = textCheck.bundleChange(given);
     const cache = await this._caches();
     const subject = keyOf('bundle', change.bundle);
     await cache.clear([subject]);
@@ -533,7 +549,12 @@ class TextClientImpl implements TextClient {
     if (suffix === 'errors') {
       return [`${model}.error`, undefined];
     }
-    return [model, ENTITY_PARTS[suffix] ?? suffix];
+    return [model, Object.hasOwn(ENTITY_PARTS, suffix) ? (ENTITY_PARTS[suffix] ?? suffix) : suffix];
+  }
+
+  /** An object without a prototype, for keys that come from the server. */
+  private _bare<T>(): Record<string, T> {
+    return Object.create(null) as Record<string, T>;
   }
 
   /** Tells the listeners of a change; one that fails is logged. */

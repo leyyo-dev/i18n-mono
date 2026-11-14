@@ -122,6 +122,12 @@ The server tells of every change; a service hears it by broker or by webhook:
   are read again on their next use.
 - A removed catalog or resource is sent as `{}`.
 - Resources go per entity, at most 100 per message.
+- Every change is checked before it is used (`textCheck.catalogsChange`, `.resourcesChange`,
+  `.bundleChange` of `@leyyo/i18n`, also inside `textClient.apply*`): catalog names, language codes
+  and keys follow their rules, and a key is never `__proto__`, `constructor` or `prototype`. A
+  webhook answers a malformed change with 422; the hub logs and drops a malformed message, since
+  delivering it again never makes it valid (2026-11-14). The client builds the texts of
+  `source(...)` in objects without a prototype.
 
 ### 5.3.1 The texts of `@leyyo/common-i18n`
 
@@ -158,8 +164,11 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 ### 5.5 Webhook
 
 The service mounts these routes; the server calls them for what it is told the service wants
-(prefix and security are the application's). A catalog the service wants both alone and through
-a bundle is sent once:
+(the prefix is the application's). A catalog the service wants both alone and through a bundle is
+sent once. The webhook fails closed (2026-11-14): `textWebhookApi({ auth })` does not open without
+`auth`, a check of the request headers (`textWebhookAuth.apiKey(key)` takes the key that the
+notifier sends with `textHttpAuth.apiKey(key)`, compared in constant time), and a call it does not
+take is answered with 401 before its change is used:
 
 - `POST /leyyo/catalogs`, body `{ catalogs: Record<Catalog, TextDoc> }`
 - `POST /leyyo/resources`, body `{ entity, values: Record<Resource, TextDoc> }` (`server` mode

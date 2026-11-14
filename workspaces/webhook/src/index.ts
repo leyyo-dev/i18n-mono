@@ -1,3 +1,9 @@
 import './guard.ts';
 
-export { textWebhookApi, type TextWebhookOptions } from './receiver.ts';
+export {
+  textWebhookApi,
+  textWebhookAuth,
+  type TextWebhookAuth,
+  type TextWebhookOptions,
+  type TextWebhookVerifier,
+} from './receiver.ts';

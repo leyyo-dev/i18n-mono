@@ -2,7 +2,9 @@ import { BaseError, hub, logger } from '@leyyo/core';
 import {
   BUNDLE_EVENT,
   CATALOG_EVENT,
+  InvalidTextError,
   RESOURCES_EVENT,
+  textCheck,
   textTopics,
   type TextBundleChange,
   type TextCatalogsChange,
@@ -151,13 +153,42 @@ class TextHubImpl implements TextHub {
     return hub.whenSynced();
   }
 
+  /**
+   * Checks a message before it is used (`textCheck`); a malformed one is logged and dropped, since
+   * delivering it again would never make it valid.
+   */
   private async _handle(topic: string, data: unknown): Promise<void> {
     if (topic.endsWith(`.${CATALOG_EVENT}`)) {
-      await this._catalogs(data as TextCatalogsChange);
+      const change = this._checked(topic, () => textCheck.catalogsChange(data));
+      if (change !== undefined) {
+        await this._catalogs(change);
+      }
     } else if (topic.endsWith(`.${RESOURCES_EVENT}`)) {
-      await this._resources(data as TextResourcesChange);
+      const change = this._checked(topic, () => textCheck.resourcesChange(data));
+      if (change !== undefined) {
+        await this._resources(change);
+      }
     } else if (topic.endsWith(`.${BUNDLE_EVENT}`)) {
-      await this._bundle(data as TextBundleChange);
+      const change = this._checked(topic, () => textCheck.bundleChange(data));
+      if (change !== undefined) {
+        await this._bundle(change);
+      }
+    }
+  }
+
+  /**
+   * A message checked by `textCheck`; a malformed one is logged and dropped (`undefined`), since
+   * delivering it again would never make it valid.
+   */
+  private _checked<T>(topic: string, check: () => T): T | undefined {
+    try {
+      return check();
+    } catch (e) {
+      if (!(e instanceof InvalidTextError)) {
+        throw e;
+      }
+      log.warn('a malformed text change was dropped', e, { topic });
+      return undefined;
     }
   }
 
