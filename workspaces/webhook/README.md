@@ -38,7 +38,7 @@ them from the text server.
 
 ```bash
 npm install @leyyo/i18n-webhook @leyyo/i18n @leyyo/core
-# a service: @leyyo/i18n-client @leyyo/server; the text server: @leyyo/http @leyyo/i18n-http
+# a service: @leyyo/i18n-client @leyyo/server; the text server: @leyyo/http
 ```
 
 ```ts
@@ -51,6 +51,7 @@ textWebhookApi({
 });
 
 // The text server: one notifier per service, with what it wants.
+import { textHttpAuth } from '@leyyo/i18n';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
 server.notify(
   webhookTextNotifier({

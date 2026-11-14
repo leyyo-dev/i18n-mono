@@ -1,8 +1,8 @@
 import { systemInfo } from '@leyyo/core';
 import { HttpClient, httpClients } from '@leyyo/http';
-import type { TextResourcePut } from '@leyyo/i18n';
+import { textHttpAuth, type TextResourcePut } from '@leyyo/i18n';
 import type { TextSender } from '@leyyo/i18n-client';
-import { textHttpAuth, type TextHttpOptions } from './text-http-auth.ts';
+import type { TextHttpOptions } from './text-http-options.ts';
 
 /** Writes resources with `PUT /leyyo/text-resources/{entity}/{key}` of the text server. */
 class HttpTextSender implements TextSender {

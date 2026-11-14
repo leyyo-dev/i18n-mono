@@ -12,6 +12,9 @@ a CI runs needs it.
 - Inside this repository packages resolve to their source through the `@leyyo/i18n-mono`
   condition (tsconfig `customConditions`, Vitest `resolve.conditions`), in builds to `dist/`.
   Every Leyyo monorepo has its own condition, so packages of another one resolve to their `dist/`.
+- Code two workspaces share lives in the base `@leyyo/i18n` (the leyyo `mon.3.11`), never in a
+  copy or behind a dependency on another non-base workspace: `textHttpAuth` serves
+  `@leyyo/i18n-http` and the webhook notifier, which needs `@leyyo/i18n-http` only for its tests.
 
 ## Code
 

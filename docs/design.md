@@ -11,15 +11,15 @@ with shared parts, references and variations, their resolution, their store) is 
 impala-rd (`~/projects/impala-rd/i18n.md`); until then leyyo/playbook-mono may stand in for it
 with produced texts only. Here are only the contract it serves and the side of the services:
 
-| Package               | What it is                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@leyyo/i18n`         | the produced texts (catalog, bundle, resource), their checks, languages, topics and the HTTP contract |
-| `@leyyo/i18n-client`  | the client of a service: modes, cache-aside, changes applied, a source of `@leyyo/common-i18n`        |
-| `@leyyo/i18n-http`    | the HTTP channel of the client: reading the server, sending resources, request headers                |
-| `@leyyo/i18n-cache`   | the shared cache of the client over `@leyyo/cache`                                                    |
-| `@leyyo/i18n-webhook` | changes over webhooks: the routes of a service, the notifier of a server (`/notifier`)                |
-| `@leyyo/i18n-broker`  | changes over a broker: the listeners of a service, the publisher of a server (`/server`)              |
-| `@leyyo/i18n-locale`  | regions, scripts and custom locales over the languages of leyyo/core (section 7)                      |
+| Package               | What it is                                                                                                                                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@leyyo/i18n`         | the produced texts (catalog, bundle, resource), their checks, languages, topics, the HTTP contract and the request headers of the HTTP channels (`textHttpAuth`) |
+| `@leyyo/i18n-client`  | the client of a service: modes, cache-aside, changes applied, a source of `@leyyo/common-i18n`                                                                   |
+| `@leyyo/i18n-http`    | the HTTP channel of the client: reading the server, sending resources                                                                                            |
+| `@leyyo/i18n-cache`   | the shared cache of the client over `@leyyo/cache`                                                                                                               |
+| `@leyyo/i18n-webhook` | changes over webhooks: the routes of a service, the notifier of a server (`/notifier`)                                                                           |
+| `@leyyo/i18n-broker`  | changes over a broker: the listeners of a service, the publisher of a server (`/server`)                                                                         |
+| `@leyyo/i18n-locale`  | regions, scripts and custom locales over the languages of leyyo/core (section 7)                                                                                 |
 
 Each package needs only what its channel needs; the client depends on `@leyyo/core` and
 `@leyyo/i18n` only. `@leyyo/i18n-server` (versions up to 0.1.5) is no longer made.

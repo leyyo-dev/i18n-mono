@@ -41,6 +41,7 @@ export {
   type TextCatalogMerge,
 } from './text-catalog-files.ts';
 export { textResolver, type TextResolver } from './text-resolver.ts';
+export { textHttpAuth, type TextHttpAuth, type TextHttpHeaders } from './text-http-auth.ts';
 export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
 export {
   BUNDLE_EVENT,

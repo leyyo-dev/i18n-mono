@@ -1,7 +1,7 @@
 import { HttpClient, httpClients } from '@leyyo/http';
-import type { TextDoc, TextLanguageMap, TextPlain } from '@leyyo/i18n';
+import { textHttpAuth, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
 import type { TextQuery, TextReader } from '@leyyo/i18n-client';
-import { textHttpAuth, type TextHttpOptions } from './text-http-auth.ts';
+import type { TextHttpOptions } from './text-http-options.ts';
 
 /** Reads the routes of `TextReadApi` through an `HttpClient` of `@leyyo/http`. */
 class HttpTextReader implements TextReader {

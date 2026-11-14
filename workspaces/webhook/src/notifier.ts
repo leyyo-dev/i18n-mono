@@ -1,12 +1,13 @@
 import './guard.ts';
 import { HttpClient, httpClients } from '@leyyo/http';
-import { textHttpAuth, type TextHttpHeaders } from '@leyyo/i18n-http';
-import type {
-  TextBundleChange,
-  TextCatalogsChange,
-  TextDoc,
-  TextNotifier,
-  TextResourcesChange,
+import {
+  textHttpAuth,
+  type TextBundleChange,
+  type TextCatalogsChange,
+  type TextDoc,
+  type TextHttpHeaders,
+  type TextNotifier,
+  type TextResourcesChange,
 } from '@leyyo/i18n';
 
 /** Resources per call. */

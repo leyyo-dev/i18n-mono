@@ -19,11 +19,12 @@ The text client of the Leyyo platform: the contract of a text server and how ser
 Workspaces (all share one version):
 
 - `workspaces/base`: `@leyyo/i18n`, the produced texts (catalog, bundle, resource), their checks,
-  the languages, the topics and the HTTP contracts (`x-be-component`).
+  the languages, the topics, the HTTP contracts and the request headers of the HTTP channels
+  (`textHttpAuth`, shared by `@leyyo/i18n-http` and the webhook notifier) (`x-be-component`).
 - `workspaces/client`: `@leyyo/i18n-client`, the text client of a service: source modes,
   cache-aside, changes applied; no transport of its own (`x-be-component`).
 - `workspaces/http`: `@leyyo/i18n-http`, the HTTP channel of the client: reading the server,
-  sending resources, headers of a request (`x-be-component`).
+  sending resources (`x-be-component`).
 - `workspaces/cache`: `@leyyo/i18n-cache`, the shared cache of the client over `@leyyo/cache`
   (`x-be-component`).
 - `workspaces/webhook`: `@leyyo/i18n-webhook`, changes over webhooks: the routes of a service and

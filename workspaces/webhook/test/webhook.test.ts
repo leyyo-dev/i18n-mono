@@ -26,9 +26,10 @@ import {
   type TextLanguageMap,
   type TextPlain,
   type TextResource,
+  textHttpAuth,
 } from '@leyyo/i18n';
 import { textClient } from '@leyyo/i18n-client';
-import { httpTextReader, httpTextSender, textHttpAuth } from '@leyyo/i18n-http';
+import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
 import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';

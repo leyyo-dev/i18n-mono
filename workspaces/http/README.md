@@ -36,7 +36,8 @@ npm install @leyyo/i18n-http @leyyo/i18n-client @leyyo/i18n @leyyo/http @leyyo/c
 
 ```ts
 import { HttpClient } from '@leyyo/http';
-import { httpTextReader, httpTextSender, textHttpAuth } from '@leyyo/i18n-http';
+import { textHttpAuth } from '@leyyo/i18n';
+import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
 
 // A JWT is made for every request by the client's tokenProvider (Authorization: Bearer ...).
 new HttpClient({
@@ -53,6 +54,7 @@ textClient.configure({
 });
 ```
 
-- `headers` makes the headers of every request (an API key, a signature); `Authorization` and the
+- `headers` makes the headers of every request (an API key, a signature; `textHttpAuth` of
+  `@leyyo/i18n` has the ready-made ones); `Authorization` and the
   correlation header are written only by the `HttpClient`, `Content-Type`, `Content-Length` and
   `Host` only by the channel, so they are refused there.

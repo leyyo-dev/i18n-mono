@@ -53,11 +53,8 @@ class TextHttpAuthImpl implements TextHttpAuth {
   }
 }
 
-/** Ready-made headers of the text channels: `headers: textHttpAuth.apiKey(process.env.KEY)`. */
+/**
+ * Ready-made headers of the text channels and the webhook notifier:
+ * `headers: textHttpAuth.apiKey(process.env.KEY)`.
+ */
 export const textHttpAuth: TextHttpAuth = new TextHttpAuthImpl();
-
-/** Options of the HTTP channels: `httpTextReader`, `httpTextSender`. */
-export interface TextHttpOptions {
-  /** Headers of every request (an API key); the token comes from the client's `tokenProvider`. */
-  readonly headers?: TextHttpHeaders;
-}

@@ -71,6 +71,13 @@ Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-1
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
 `offset`: `GET /leyyo/texts/tr/bundles/company.project.web?tenant=acme&device=mobile`.
 
+## Request headers
+
+`textHttpAuth` makes the headers of every request of the HTTP channels (`httpTextReader`,
+`httpTextSender` of `@leyyo/i18n-http`) and of the webhook notifier: `apiKey(key, header?)` puts
+an API key in `Api-Key`; `resolve(headers)` refuses a header the channel writes itself
+(`Content-Type`, `Content-Length`, `Host`: `leyyo.i18n.http.reserved-header`).
+
 ## Errors
 
 | Class                  | Status | When                                                        |

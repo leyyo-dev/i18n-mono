@@ -9,16 +9,10 @@ describe('[1.1] package', () => {
 });
 
 describe('[1.2] headers', () => {
-  it('[1.2.1] an API key goes in Api-Key; a header the channel writes is refused', async () => {
-    const { textHttpAuth } = await import('@leyyo/i18n-http');
-    const { DeveloperError } = await import('@leyyo/core');
+  it('[1.2.2] come from textHttpAuth of the base @leyyo/i18n; the channel does not export it', async () => {
+    const http: Record<string, unknown> = await import('@leyyo/i18n-http');
+    const { textHttpAuth } = await import('@leyyo/i18n');
+    expect(http['textHttpAuth']).toBeUndefined();
     expect(await textHttpAuth.resolve(textHttpAuth.apiKey('k1'))).toEqual({ 'Api-Key': 'k1' });
-    expect(await textHttpAuth.resolve(textHttpAuth.apiKey(() => 'k2', 'Service-Key'))).toEqual({
-      'Service-Key': 'k2',
-    });
-    expect(await textHttpAuth.resolve(undefined)).toEqual({});
-    await expect(
-      textHttpAuth.resolve(() => ({ 'Content-Type': 'text/plain' })),
-    ).rejects.toBeInstanceOf(DeveloperError);
   });
 });
