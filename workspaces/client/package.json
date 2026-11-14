@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-client",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "The text client of a Leyyo service: texts of a text server through cache-aside, with source modes and changes applied",
   "keywords": [
     "leyyo",
@@ -66,7 +66,7 @@
     "@leyyo/common-i18n": "^4.1.220"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.220",
+    "@leyyo/core": "^4.1.221",
     "@leyyo/i18n": "*",
     "@leyyo/common-i18n": "^4.1.220"
   },

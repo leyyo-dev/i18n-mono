@@ -19,23 +19,14 @@ import {
   provider,
   testResets,
 } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { contract, Get, HttpApi } from '@leyyo/common-http';
 import { Controller, HTTP_REQUEST, httpServer, MemoryHttpProvider } from '@leyyo/server';
 import { locales } from '@leyyo/i18n-locale';
 
 /** The developer error a call throws, for its key and params. */
-function thrown(work: () => unknown): DeveloperError {
-  try {
-    work();
-  } catch (e) {
-    if (e instanceof DeveloperError) {
-      return e;
-    }
-    throw e;
-  }
-  throw new DeveloperError('test.no-error', 'nothing was thrown');
-}
+const thrown = (work: () => unknown): DeveloperError => testTool.errorOf(work) as DeveloperError;
 
 afterEach(async () => {
   await testResets.$testRun();

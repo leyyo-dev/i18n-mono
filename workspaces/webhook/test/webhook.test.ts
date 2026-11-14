@@ -10,6 +10,7 @@ import {
   testResets,
   type HandlerContext,
 } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { HttpClient, httpClients } from '@leyyo/http';
 import { FetchProvider } from '@leyyo/http-fetch';
 import {
@@ -209,13 +210,11 @@ describe('[1.1] over HTTP', () => {
 
 describe('[1.2] security of the webhook', () => {
   const post = (path: string, body: unknown, key?: string): Promise<unknown> =>
-    httpClients
-      .get('orders')
-      .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } })
-      .then(
-        () => undefined,
-        (e: unknown) => e,
-      );
+    testTool.rejectionOf(
+      httpClients
+        .get('orders')
+        .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } }),
+    );
 
   it('[1.2.1] the webhook does not open without auth, nor with an empty key', () => {
     expect(() =>

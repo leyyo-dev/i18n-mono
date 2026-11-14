@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { testTool } from '@leyyo/core/testing';
 import {
   InvalidTextError,
   textCheck,
@@ -38,12 +39,7 @@ describe('[2.1] checks', () => {
       [{ ...task, variations: [] }, 'variations'],
     ];
     for (const [value, path] of cases) {
-      let error: unknown;
-      try {
-        textCheck.catalog(value);
-      } catch (e) {
-        error = e;
-      }
+      const error = testTool.errorOf(() => textCheck.catalog(value));
       expect(error, path).toBeInstanceOf(InvalidTextError);
       expect((error as InvalidTextError).params['path'], path).toBe(path);
     }

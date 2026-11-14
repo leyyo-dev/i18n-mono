@@ -7,6 +7,7 @@ import {
   UnprocessableContentError,
   type HubTopics,
 } from '@leyyo/core';
+import { testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { InvalidTextError, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
 import { textClient, textHub, type TextQuery, type TextReader } from '@leyyo/i18n-client';
@@ -235,7 +236,7 @@ describe('[1.3] modes and setup', () => {
     const keyOf = (e: unknown): string => (e as DeveloperError).message;
     await expect(textClient.catalogValues(['a.b'])).rejects.toBeInstanceOf(DeveloperError);
     textClient.configure({ mode: 'app', reader: new FakeReader() });
-    const wrong = await textClient.resourceValues('company.P', ['1']).catch((e: unknown) => e);
+    const wrong = await testTool.rejectionOf(textClient.resourceValues('company.P', ['1']));
     expect(wrong).toBeInstanceOf(DeveloperError);
     const sent: unknown[] = [];
     await expect(
@@ -253,9 +254,9 @@ describe('[1.3] modes and setup', () => {
     });
     await textClient.sendResource('company.P', '1', { name: { tr: 'A' } });
     expect(sent).toEqual([{ entity: 'company.P', key: '1', values: { name: { tr: 'A' } } }]);
-    const reserved = await textClient
-      .catalogValues(['a.b'], { names: ['x'] })
-      .catch((e: unknown) => e);
+    const reserved = await testTool.rejectionOf(
+      textClient.catalogValues(['a.b'], { names: ['x'] }),
+    );
     expect(reserved).toBeInstanceOf(DeveloperError);
     expect(keyOf(reserved)).toBeTypeOf('string');
     expect(() => {
