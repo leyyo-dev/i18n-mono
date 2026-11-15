@@ -1,4 +1,5 @@
-import { DeveloperError, logger } from '@leyyo/core';
+import { config, DeveloperError, logger } from '@leyyo/core';
+import { TextClientConfig } from './config/text-client.config.ts';
 
 const log = logger.named('leyyo.i18n.TextCache');
 
@@ -14,10 +15,6 @@ export interface TextSharedCache {
   members(key: string): Promise<string[]>;
 }
 
-/** Seconds a found text stays (the leyyo `cas` rule). */
-const FOUND_TTL_SECONDS = 600;
-/** Seconds a missing one stays. */
-const MISSING_TTL_SECONDS = 300;
 /**
  * Entries the local cache keeps by default (`maxLocalEntries` of `textClient.configure`): keys
  * multiply by language, entity, resource key and variation, so a long-running pod would otherwise
@@ -256,19 +253,27 @@ export class TextCache {
     const missing = entries.filter(([, v]) => v === undefined);
     await shared.setMany(
       found.map(([k, v]) => [this._sharedKey(k.key), JSON.stringify({ v })] as const),
-      FOUND_TTL_SECONDS,
+      this._ttls().foundTtlSeconds,
     );
     await shared.setMany(
       missing.map(([k]) => [this._sharedKey(k.key), JSON.stringify({ m: 1 })] as const),
-      MISSING_TTL_SECONDS,
+      this._ttls().missingTtlSeconds,
     );
     const bySubject = new Map<string, string[]>();
     for (const [k] of entries) {
       bySubject.set(k.subject, [...(bySubject.get(k.subject) ?? []), this._sharedKey(k.key)]);
     }
     for (const [subject, keys] of bySubject) {
-      await shared.addToSet(this._indexKey(subject), keys, FOUND_TTL_SECONDS);
+      await shared.addToSet(this._indexKey(subject), keys, this._ttls().foundTtlSeconds);
     }
+  }
+
+  /**
+   * How long texts are kept (the leyyo `cas` rule): `I18N_CLIENT_FOUND_TTL_SECONDS` (600) and
+   * `I18N_CLIENT_MISSING_TTL_SECONDS` (300), the defaults before the config is loaded.
+   */
+  private _ttls(): Pick<TextClientConfig, 'foundTtlSeconds' | 'missingTtlSeconds'> {
+    return config.isLoaded ? config.get(TextClientConfig) : new TextClientConfig();
   }
 
   /**
@@ -296,7 +301,8 @@ export class TextCache {
 
   private _keepLocal(k: CacheKey, value: unknown): void {
     const isMissing = value === undefined;
-    const ttl = isMissing ? MISSING_TTL_SECONDS : FOUND_TTL_SECONDS;
+    const ttls = this._ttls();
+    const ttl = isMissing ? ttls.missingTtlSeconds : ttls.foundTtlSeconds;
     const before = this._local.get(k.key);
     if (before !== undefined) {
       this._drop(k.key, before);

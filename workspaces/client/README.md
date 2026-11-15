@@ -68,6 +68,11 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
   it without limit. An expired entry is deleted when it is found. The first eviction is a warning
   (`the local text cache is full`), each one a debug line; raise the limit when the warning comes
   often.
+- `TextClientConfig` (`I18N_CLIENT_*`) sets these from the environment; a value of
+  `textClient.configure` wins, and a value that is not a whole number of 1 or more fails the config
+  load: `I18N_CLIENT_MAX_LOCAL_ENTRIES` (50,000), `I18N_CLIENT_FOUND_TTL_SECONDS` (600),
+  `I18N_CLIENT_MISSING_TTL_SECONDS` (300) and `I18N_CLIENT_LANGUAGES_TTL_MS` (600,000: how long
+  the server's languages are kept).
 - A change (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker or a webhook) is
   kept as the read without variations and clears the other variations and languages of it.
 - `source(...)` puts every catalog under the root the leyyo `txt` rule gives it:

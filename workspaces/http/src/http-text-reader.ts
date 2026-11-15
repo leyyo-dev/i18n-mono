@@ -1,4 +1,4 @@
-import { HttpClient, httpClients } from '@leyyo/http';
+import { HttpClient, HttpClientBodyError, httpClients } from '@leyyo/http';
 import { textHttpAuth, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
 import type { TextQuery, TextReader } from '@leyyo/i18n-client';
 import type { TextHttpOptions } from './text-http-options.ts';
@@ -15,9 +15,14 @@ class HttpTextReader implements TextReader {
   }
 
   async languages(): Promise<TextLanguageMap> {
-    const answer = await this._http().get<TextLanguageMap>('/leyyo/texts/languages', {
+    const path = '/leyyo/texts/languages';
+    const answer = await this._http().get<TextLanguageMap>(path, {
       headers: await textHttpAuth.resolve(this._options.headers),
     });
+    const body = this._record(answer.body, 'GET', path);
+    if (!Array.isArray(body['publishable'])) {
+      throw this._unreadable('GET', path);
+    }
     return answer.body;
   }
 
@@ -71,7 +76,7 @@ class HttpTextReader implements TextReader {
       query: { ...variations, names },
       headers: await textHttpAuth.resolve(this._options.headers),
     });
-    return answer.body;
+    return this._record(answer.body, 'GET', path) as Record<string, T>;
   }
 
   private async _pick<T>(
@@ -84,7 +89,24 @@ class HttpTextReader implements TextReader {
       { keys },
       { query: variations, headers: await textHttpAuth.resolve(this._options.headers) },
     );
-    return answer.body;
+    return this._record(answer.body, 'POST', path) as Record<string, T>;
+  }
+
+  /**
+   * The answer as a record of texts; anything else (`null`, a string, a list) is a body the text
+   * server should not have sent.
+   * @throws {HttpClientBodyError} for an answer that is not an object (502).
+   */
+  private _record(body: unknown, method: string, path: string): Record<string, unknown> {
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      throw this._unreadable(method, path);
+    }
+    return body as Record<string, unknown>;
+  }
+
+  /** The error of an answer of the text server that cannot be read. */
+  private _unreadable(method: string, path: string): HttpClientBodyError {
+    return new HttpClientBodyError({ method, url: `${this._http().baseUrl}${path}` });
   }
 
   private _http(): HttpClient {

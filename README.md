@@ -36,8 +36,8 @@ Workspaces (each versions on its own):
   accepts and how `Accept-Language` is negotiated), the fallback chain of texts
   (`x-be-component`).
 
-The design and its decisions are in `docs/design.md`. The text server itself is built later in
-impala-rd.
+The design and its decisions are in `docs/design.md`. The text server itself is an external
+service, built outside leyyo.
 
 ## Commands
 

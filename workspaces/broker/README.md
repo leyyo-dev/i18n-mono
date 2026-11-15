@@ -49,7 +49,7 @@ textClient.configure({ mode: 'app', reader, sender: brokerTextSender('main') });
 hub.useTopics(brokerHubTopics('main')); // @leyyo/core and @leyyo/broker, once in the application
 await textHub.listenBundles(['company.orders.web-ui'], (bundle, catalogs) => { ... });
 
-// A text server (impala-rd's later).
+// A text server (an external one).
 import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
 server.notify(brokerTextNotifier('main'));
 await serveTextPuts('main', store);

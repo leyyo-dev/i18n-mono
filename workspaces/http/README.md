@@ -58,3 +58,6 @@ textClient.configure({
   `@leyyo/i18n` has the ready-made ones); `Authorization` and the
   correlation header are written only by the `HttpClient`, `Content-Type`, `Content-Length` and
   `Host` only by the channel, so they are refused there.
+- An answer of the text server that is not a record of texts (`null`, a string, a list; languages
+  without `publishable`) fails with `HttpClientBodyError` of `@leyyo/http` (502), never a native
+  error later in the client.

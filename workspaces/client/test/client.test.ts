@@ -1,6 +1,7 @@
 import { afterEach, describe, onTestFinished, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
 import {
+  config,
   DeveloperError,
   ErrorDef,
   errorTexts,
@@ -20,6 +21,7 @@ import {
   type TextSharedCache,
 } from '@leyyo/i18n-client';
 import { TextCache, type CacheKey } from '../src/text-cache.ts';
+import { TextClientConfig } from '@leyyo/i18n-client';
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
 class FakeReader implements TextReader {
@@ -648,5 +650,33 @@ describe('[1.9] the bound of the local cache', () => {
     assert.doesNotThrow(() => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
     });
+  });
+  test('[1.9.5] I18N_CLIENT_* set the limit and the times; a wrong value fails the load', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      config.$testReset();
+    });
+    config.load({
+      sources: [
+        testTool.source({
+          I18N_CLIENT_MAX_LOCAL_ENTRIES: '2',
+          I18N_CLIENT_MISSING_TTL_SECONDS: '10',
+        }),
+      ],
+    });
+    testMatch.like(config.get(TextClientConfig), { maxLocalEntries: 2, foundTtlSeconds: 600 });
+    const textCache = new TextCache(undefined, config.get(TextClientConfig).maxLocalEntries);
+    await textCache.read([keyIn('none-a', 'sa')], found);
+    vi.setSystemTime(Date.now() + 11_000);
+    await textCache
+      .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
+      .catch(() => undefined);
+    // The missing name expired after 10 seconds, not 300.
+    assert.equal(textCache.size, 0);
+    config.$testReset();
+    assert.throws(() =>
+      config.load({ sources: [testTool.source({ I18N_CLIENT_MAX_LOCAL_ENTRIES: '0' })] }),
+    );
   });
 });

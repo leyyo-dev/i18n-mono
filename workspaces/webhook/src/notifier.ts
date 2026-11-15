@@ -91,7 +91,7 @@ class WebhookTextNotifier implements TextNotifier {
 /**
  * A notifier of the text server that calls the webhook of a service (`textWebhookApi` there) with
  * the changes it wants: `server.notify(webhookTextNotifier({ client: 'orders', bundles: [...] }))`,
- * on a text server (impala-rd's, or the reference of leyyo/playbook-mono).
+ * on a text server (an external one, or the reference of leyyo/playbook-mono).
  * One per service; a failed call is logged by the server and not tried again.
  */
 export function webhookTextNotifier(options: WebhookTextOptions): TextNotifier {

@@ -7,8 +7,8 @@ leyyo/common-mono); on 2026-11-10 the user took the text server itself out of le
 ## 1. What this repository holds
 
 Leyyo knows the texts only as the text server produced them. The text server (catalogs written
-with shared parts, references and variations, their resolution, their store) is built later in
-impala-rd (`~/projects/impala-rd/i18n.md`); until then leyyo/playbook-mono may stand in for it
+with shared parts, references and variations, their resolution, their store) is an external
+service, built outside leyyo; until then leyyo/playbook-mono may stand in for it
 with produced texts only. Here are only the contract it serves and the side of the services:
 
 | Package               | What it is                                                                                                                                                       |
@@ -290,10 +290,10 @@ A locale's texts are a layer over its language, never a copy of it:
 - In the text store: a text's languages hold locales as further keys
   (`{ "pt": "Código", "pt-BR": "Cód." }`); `textCheck` takes the private-use form too. The
   languages of a text server (`textLanguages`: `editable`, `publishable`) stay on ISO 639-1 until
-  the text server of impala-rd takes locales.
+  the external text server takes locales.
 
 ## 8. Open
 
-- The text server itself: in impala-rd, later (the user, 2026-11-10; `~/projects/impala-rd/i18n.md`).
+- The text server itself: an external service, built outside leyyo later (the user, 2026-11-10).
 - Filtering on the broker (routing keys, subjects, filter policies) instead of the client, once
   broker-mono has it.

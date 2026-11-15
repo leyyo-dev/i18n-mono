@@ -53,7 +53,7 @@ class BrokerTextNotifier implements TextNotifier {
 
 /**
  * A notifier of the text server over a broker of `@leyyo/broker`:
- * `server.notify(brokerTextNotifier('main'))` on a text server (impala-rd's, or the reference of
+ * `server.notify(brokerTextNotifier('main'))` on a text server (an external one, or the reference of
  * leyyo/playbook-mono). A catalog goes on its own topic, resources at
  * most 100 per message.
  */

@@ -1,4 +1,4 @@
-import { BaseError, DeveloperError, logger, testResets } from '@leyyo/core';
+import { BaseError, config, DeveloperError, logger, testResets } from '@leyyo/core';
 import type { RemoteTextSource } from '@leyyo/common-i18n';
 import {
   textCheck,
@@ -16,14 +16,12 @@ import {
 } from '@leyyo/i18n';
 import type { TextQuery, TextReader, TextSender } from './channels.ts';
 import { TextCache, type CacheKey, type TextSharedCache } from './text-cache.ts';
+import { TextClientConfig } from './config/text-client.config.ts';
 
 const log = logger.named('leyyo.i18n.TextClient');
 
 /** Query keys the text server keeps for itself; a variation never has one. */
 const RESERVED = new Set(['language', 'lang', 'names', 'limit', 'offset']);
-
-/** How long the server's languages are kept. */
-const LANGUAGES_TTL_MS = 600_000;
 
 /** Options of `textClient.configure`. */
 export interface TextClientOptions {
@@ -218,7 +216,10 @@ class TextClientImpl implements TextClient {
         },
       );
     }
-    const cache = new TextCache(options.cache, options.maxLocalEntries);
+    const cache = new TextCache(
+      options.cache,
+      options.maxLocalEntries ?? this._env().maxLocalEntries,
+    );
     this._options = options;
     this._cache = cache;
     this._languages = undefined;
@@ -536,7 +537,7 @@ class TextClientImpl implements TextClient {
     const now = Date.now();
     if (this._languages === undefined || this._languages.until <= now) {
       const map = this._setup().reader.languages();
-      this._languages = { map, until: now + LANGUAGES_TTL_MS };
+      this._languages = { map, until: now + this._env().languagesTtlMs };
       map.catch(() => {
         this._languages = undefined;
       });
@@ -613,9 +614,17 @@ class TextClientImpl implements TextClient {
     return this._options;
   }
 
+  /** The settings of `I18N_CLIENT_*`; their defaults before the config is loaded. */
+  private _env(): TextClientConfig {
+    return config.isLoaded ? config.get(TextClientConfig) : new TextClientConfig();
+  }
+
   private _caches(): Promise<TextCache> {
     const setup = this._setup();
-    this._cache ??= new TextCache(setup.cache, setup.maxLocalEntries);
+    this._cache ??= new TextCache(
+      setup.cache,
+      setup.maxLocalEntries ?? this._env().maxLocalEntries,
+    );
     return Promise.resolve(this._cache);
   }
 }

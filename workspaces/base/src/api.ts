@@ -66,7 +66,7 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
  * (`TextPlain`): a language that is not published is read as its alias or the default, never an
  * error, and a text missing in it falls back to the default. A name or key that does not exist is
  * left out of the answer. A service reads it through
- * `@leyyo/i18n-http`; a text server serves it (impala-rd's later; the reference of
+ * `@leyyo/i18n-http`; a text server serves it (an external one; the reference of
  * leyyo/playbook-mono until then).
  */
 @HttpApi('/leyyo/texts')
