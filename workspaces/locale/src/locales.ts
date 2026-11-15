@@ -45,6 +45,7 @@ export interface LocaleMatch {
  * registering, canonical (language lowercase, script title case, region uppercase, private-use
  * lowercase). A custom locale is a tag with a private-use part, `en-x-foo-bar`, registered once at
  * startup; nothing is registered after the first call.
+ * @see BCP 47
  */
 export interface Locales {
   /** The registered custom locales, canonical, in the order of registration. */
@@ -279,6 +280,7 @@ class LocalesImpl implements Locales {
   /**
    * The tag and its shorter forms, as the lookup of RFC 4647 cuts them: the last subtag, and a
    * single-letter one left at the end (`pt-BR-x-legal` → `pt-BR` → `pt`).
+   * @see RFC 4647
    */
   private _shorter(tag: string): readonly string[] {
     const parts = tag.split('-');
@@ -340,6 +342,7 @@ class LocalesImpl implements Locales {
   /**
    * The canonical tag of a custom locale.
    * @throws {DeveloperError} `leyyo.i18n.invalid-locale` for a tag without a private-use part.
+   * @see BCP 47
    */
   private _custom(tag: string): string {
     const canonical = this._parse(tag);
@@ -382,6 +385,7 @@ class LocalesImpl implements Locales {
   /**
    * The canonical tag of a standard or a registered locale.
    * @throws {DeveloperError} `leyyo.i18n.unknown-locale` otherwise.
+   * @see BCP 47
    */
   private _known(tag: string, of: string): string {
     const canonical = this._parse(tag);
@@ -455,7 +459,10 @@ class LocalesImpl implements Locales {
     }
   }
 
-  /** The canonical tag of a BCP 47 tag (`_` taken as `-`); `undefined` when it is malformed. */
+  /**
+   * The canonical tag of a BCP 47 tag (`_` taken as `-`); `undefined` when it is malformed.
+   * @see BCP 47
+   */
   private _parse(tag: string): string | undefined {
     try {
       return new Intl.Locale(tag.trim().replace(/_/g, '-')).toString();

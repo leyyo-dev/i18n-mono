@@ -4,6 +4,7 @@ import type { TextCatalogType } from './text-catalog-type.ts';
 /**
  * A text in every language it has: `{ tr: 'Görev no', en: 'Task no' }`; the keys are codes of
  * ISO 639-1 (`LanguageCode` of `@leyyo/core`).
+ * @see ISO 639-1
  */
 export type TextValue = Readonly<Record<string, string>>;
 

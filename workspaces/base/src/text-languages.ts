@@ -32,6 +32,7 @@ export interface TextLanguagesTool {
    * `.not-editable` for a publishable one that is not editable, `.default-not-published`,
    * `.alias-published` for an alias of a published language, `.alias-unpublished` for an alias
    * to a language that is not published.
+   * @see ISO 639-1
    */
   check(settings: TextLanguages): TextLanguages;
   /**
@@ -45,6 +46,7 @@ export interface TextLanguagesTool {
    * A written text, checked and with the default filled from the first filled language.
    * @throws {UnknownLanguageError} for a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a language that is not editable.
+   * @see ISO 639-1
    */
   write(value: TextValue, settings: TextLanguages, subject: TextSubject, path: string): TextValue;
   /** Only the published languages of every text. */
