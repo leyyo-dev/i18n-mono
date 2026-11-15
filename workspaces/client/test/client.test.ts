@@ -420,13 +420,18 @@ describe('[1.7] malformed messages', () => {
 });
 
 describe('[1.8] the text cache', () => {
-  /** A shared cache in memory that can fail its writes. */
+  /** A shared cache in memory that can fail its writes, or its reads. */
   class FakeShared implements TextSharedCache {
     readonly values = new Map<string, string>();
     shouldFail = false;
+    shouldFailReads = false;
 
-    getMany(keys: readonly string[]): Promise<(string | undefined)[]> {
-      return Promise.resolve(keys.map((k) => this.values.get(k)));
+    async getMany(keys: readonly string[]): Promise<(string | undefined)[]> {
+      await Promise.resolve();
+      if (this.shouldFailReads) {
+        throw new ServiceUnavailableError();
+      }
+      return keys.map((k) => this.values.get(k));
     }
     async setMany(entries: readonly (readonly [string, string])[]): Promise<void> {
       await Promise.resolve();
@@ -494,31 +499,30 @@ describe('[1.8] the text cache', () => {
     testMatch.same(unhandled, []);
   });
 
-  test('[1.8.2] overlapping reads whose shared cache fails its writes leave no rejection unhandled', async () => {
+  test('[1.8.2] overlapping reads whose shared cache fails its writes get their texts and leave no rejection unhandled', async () => {
     const shared = new FakeShared();
     shared.shouldFail = true;
     const textCache = new TextCache(shared);
     let answerSlow: (found: ReadonlyMap<string, string>) => void = () => undefined;
     const unhandled = await unhandledOf(async () => {
-      const first = testTool.rejectionOf(
-        textCache.read(
-          [keyOf('a'), keyOf('b')],
-          () =>
-            new Promise<ReadonlyMap<string, string>>((resolve) => {
-              answerSlow = resolve;
-            }),
-        ),
+      const first = textCache.read(
+        [keyOf('a'), keyOf('b')],
+        () =>
+          new Promise<ReadonlyMap<string, string>>((resolve) => {
+            answerSlow = resolve;
+          }),
       );
       await testTool.settle();
-      const second = testTool.rejectionOf(
-        textCache.read([keyOf('b'), keyOf('c')], () => Promise.resolve(new Map([['c', 'C']]))),
+      const second = textCache.read([keyOf('b'), keyOf('c')], () =>
+        Promise.resolve(new Map([['c', 'C']])),
       );
       await testTool.settle(10);
       answerSlow(new Map([['b', 'B']]));
-      assert.ok((await second) instanceof ServiceUnavailableError);
-      assert.ok((await first) instanceof ServiceUnavailableError);
+      testMatch.same(Object.fromEntries(await second), { b: 'B', c: 'C' });
+      testMatch.same(Object.fromEntries(await first), { a: undefined, b: 'B' });
     });
     testMatch.same(unhandled, []);
+    assert.equal(shared.values.size, 0);
   });
 
   test('[1.8.3] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
@@ -540,6 +544,36 @@ describe('[1.8] the text cache', () => {
     testMatch.same(fetched, ['a', 'b']);
     const lines = warned.mock.calls.map((c) => String(c[0])).join('');
     assert.equal(lines.split('a cached text is not readable').length, 3);
+    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+  });
+
+  test('[1.8.4] a shared cache that cannot be read is skipped with a warning; a failing server caches nothing', async () => {
+    const shared = new FakeShared();
+    shared.values.set('i18n:a', JSON.stringify({ v: 'stale' }));
+    shared.shouldFailReads = true;
+    const textCache = new TextCache(shared);
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+    });
+    let fetches = 0;
+    const failed = await testTool.rejectionOf(
+      textCache.read([keyOf('a')], () => {
+        fetches++;
+        return Promise.reject(new ServiceUnavailableError());
+      }),
+    );
+    assert.ok(failed instanceof ServiceUnavailableError);
+    assert.equal(textCache.size, 0);
+    const found = await textCache.read([keyOf('a'), keyOf('b')], () => {
+      fetches++;
+      return Promise.resolve(new Map([['a', 'A']]));
+    });
+    testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined });
+    assert.equal(fetches, 2);
+    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+    assert.equal(lines.split('the shared text cache could not be read').length, 3);
+    // The write still goes through: only the read failed.
     assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
   });
 });

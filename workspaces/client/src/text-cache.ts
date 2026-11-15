@@ -45,7 +45,10 @@ type SharedEntry = { readonly v: unknown } | { readonly m: 1 };
 /**
  * Cache-aside with negative caching (the leyyo `cas` rule) for the texts of a service: the local
  * cache, then the shared one when given, then the text server. Keys that miss
- * both are read from the server once per process at a time; a failing read caches nothing. Every
+ * both are read from the server once per process at a time; a failing read caches nothing. The
+ * shared cache is only a cache (the global `cas` rule): when it fails, a read takes its keys as
+ * misses and a write is skipped, both logged at `warn`, so a Redis outage never fails a text the
+ * server answers. Every
  * key is listed under its subject, so a change clears every variation and language of it. The
  * local cache is a least-recently-used one of at most `maxEntries`: an expired entry is deleted
  * when it is found, the least recently read one when a new one would pass the limit; an eviction
@@ -123,7 +126,7 @@ export class TextCache {
       }
     }
     if (misses.length > 0 && this._shared !== undefined) {
-      const found = await this._shared.getMany(misses.map((k) => this._sharedKey(k.key)));
+      const found = await this._readShared(misses);
       const left: CacheKey[] = [];
       misses.forEach((k, index) => {
         const raw = found[index];
@@ -217,13 +220,45 @@ export class TextCache {
     if (this._shared === undefined || entries.length === 0) {
       return;
     }
+    try {
+      await this._writeShared(this._shared, entries);
+    } catch (e) {
+      log.warn('the shared text cache could not be written; the texts stay local', e, {
+        keys: entries.length,
+      });
+    }
+  }
+
+  /**
+   * The texts of the keys in the shared cache, by position; all missing, with a warning, when it
+   * cannot be read, so the server answers them.
+   */
+  private async _readShared(keys: readonly CacheKey[]): Promise<readonly (string | undefined)[]> {
+    if (this._shared === undefined) {
+      return [];
+    }
+    try {
+      return await this._shared.getMany(keys.map((k) => this._sharedKey(k.key)));
+    } catch (e) {
+      log.warn('the shared text cache could not be read; the texts are read from the server', e, {
+        keys: keys.length,
+      });
+      return [];
+    }
+  }
+
+  /** Writes the entries to the shared cache and lists them under their subjects there. */
+  private async _writeShared(
+    shared: TextSharedCache,
+    entries: readonly (readonly [CacheKey, unknown])[],
+  ): Promise<void> {
     const found = entries.filter(([, v]) => v !== undefined);
     const missing = entries.filter(([, v]) => v === undefined);
-    await this._shared.setMany(
+    await shared.setMany(
       found.map(([k, v]) => [this._sharedKey(k.key), JSON.stringify({ v })] as const),
       FOUND_TTL_SECONDS,
     );
-    await this._shared.setMany(
+    await shared.setMany(
       missing.map(([k]) => [this._sharedKey(k.key), JSON.stringify({ m: 1 })] as const),
       MISSING_TTL_SECONDS,
     );
@@ -232,7 +267,7 @@ export class TextCache {
       bySubject.set(k.subject, [...(bySubject.get(k.subject) ?? []), this._sharedKey(k.key)]);
     }
     for (const [subject, keys] of bySubject) {
-      await this._shared.addToSet(this._indexKey(subject), keys, FOUND_TTL_SECONDS);
+      await shared.addToSet(this._indexKey(subject), keys, FOUND_TTL_SECONDS);
     }
   }
 

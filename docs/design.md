@@ -110,7 +110,11 @@ Every read goes through cache-aside with negative caching (the `cas` rule: 10 mi
 missing name, one read per key at a time). With a cache of `@leyyo/cache` given, a read looks at
 the local cache, then that one; without it only the local one. The variations of a read are part
 of its key; plain reads have a cache of their own, keyed by the language too. Every key of a
-catalog (or a resource) is listed under it, so a change clears them all.
+catalog (or a resource) is listed under it, so a change clears them all. The shared cache is
+only a cache (the `cas` rule): when it cannot be read, the keys count as misses and the server
+answers them; when it cannot be written, the texts stay in the local cache; both are logged at
+`warn`, so a Redis outage never fails a text the server answers. A failing server read caches
+nothing (2026-11-15).
 
 ### 5.3 Changes
 
