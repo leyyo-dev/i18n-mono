@@ -1,5 +1,5 @@
 import pkg from '../package.json' with { type: 'json' };
-import { TextFileVersionError } from './errors.ts';
+import { TextFileVersionError } from './errors/text-file-version.error.ts';
 import { textCheck } from './text-check.ts';
 import type { TextCatalogType } from './text-catalog-type.ts';
 import type { TextCatalog, TextValue } from './types.ts';

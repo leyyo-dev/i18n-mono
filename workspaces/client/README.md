@@ -44,6 +44,7 @@ textClient.configure({
   mode: 'server', // or 'app': the service owns its resources and sends them
   reader: httpTextReader('texts'),
   cache: textCacheOf('main'), // optional; only the local cache without it
+  maxLocalEntries: 50_000, // optional; the entries the local cache of a pod keeps at most
   variations: () => ({ tenant: [currentTenant()] }), // sent in the query; the server applies them
 });
 
@@ -61,6 +62,12 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
 - Every read goes through the local cache, then the shared one, then the server: 10 minutes for a
   found text, 5 for a missing name, one read per key at a time. The variations of a read are part
   of its key; plain reads have keys of their own, per language.
+- The local cache keeps at most `maxLocalEntries` entries (50,000 by default,
+  `TEXT_CACHE_MAX_LOCAL_ENTRIES`), least recently read out first: a key per language, catalog or
+  resource key and variation, so resource keys taken from requests and the missing ones never grow
+  it without limit. An expired entry is deleted when it is found. The first eviction is a warning
+  (`the local text cache is full`), each one a debug line; raise the limit when the warning comes
+  often.
 - A change (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker or a webhook) is
   kept as the read without variations and clears the other variations and languages of it.
 - `source(...)` puts every catalog under the root the leyyo `txt` rule gives it:

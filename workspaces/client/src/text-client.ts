@@ -42,6 +42,13 @@ export interface TextClientOptions {
    */
   readonly cache?: TextSharedCache;
   /**
+   * The entries the local cache of the pod keeps at most, 50,000 by default
+   * (`TEXT_CACHE_MAX_LOCAL_ENTRIES`): a key per language, catalog or resource key and variation.
+   * Past it the least recently read entries are evicted (counted, the first one warned of), so
+   * texts of rarely read resources are read again from the shared cache or the server.
+   */
+  readonly maxLocalEntries?: number;
+  /**
    * The variations of a read that gives none, e.g. from the fields of the running call:
    * `() => ({ tenant: [ctx.tenant] })`. The dimensions are the application's; none by default.
    */
@@ -97,7 +104,8 @@ export interface TextClient {
   /**
    * Sets the client up; called once at start, again only in tests.
    * @throws {DeveloperError} `leyyo.i18n.client.invalid-mode` for a mode that is not `server` or
-   * `app`.
+   * `app`, `leyyo.i18n.client.invalid-max-local-entries` for a `maxLocalEntries` that is not a
+   * whole number of 1 or more.
    */
   configure(options: TextClientOptions): void;
   /** The catalogs of the bundles, flattened, in every language. */
@@ -210,8 +218,9 @@ class TextClientImpl implements TextClient {
         },
       );
     }
+    const cache = new TextCache(options.cache, options.maxLocalEntries);
     this._options = options;
-    this._cache = undefined;
+    this._cache = cache;
     this._languages = undefined;
   }
 
@@ -605,7 +614,8 @@ class TextClientImpl implements TextClient {
   }
 
   private _caches(): Promise<TextCache> {
-    this._cache ??= new TextCache(this._setup().cache);
+    const setup = this._setup();
+    this._cache ??= new TextCache(setup.cache, setup.maxLocalEntries);
     return Promise.resolve(this._cache);
   }
 }

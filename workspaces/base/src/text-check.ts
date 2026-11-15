@@ -1,4 +1,4 @@
-import { InvalidTextError } from './errors.ts';
+import { InvalidTextError } from './errors/invalid-text.error.ts';
 import { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
 import type {
   TextBundle,

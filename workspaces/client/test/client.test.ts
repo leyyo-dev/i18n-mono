@@ -4,13 +4,21 @@ import {
   ErrorDef,
   errorTexts,
   hub,
+  ServiceUnavailableError,
   UnprocessableContentError,
   type HubTopics,
 } from '@leyyo/core';
 import { testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { InvalidTextError, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
-import { textClient, textHub, type TextQuery, type TextReader } from '@leyyo/i18n-client';
+import {
+  textClient,
+  textHub,
+  type TextQuery,
+  type TextReader,
+  type TextSharedCache,
+} from '@leyyo/i18n-client';
+import { TextCache, type CacheKey } from '../src/text-cache.ts';
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
 class FakeReader implements TextReader {
@@ -401,5 +409,203 @@ describe('[1.7] malformed messages', () => {
       catalogs: { 'company.p.TaskStatus': { todo: { en: 'To do' } } },
     });
     expect(heard).toEqual([{ 'company.p.TaskStatus': { todo: { en: 'To do' } } }]);
+  });
+});
+
+describe('[1.8] the text cache', () => {
+  /** A shared cache in memory that can fail its writes. */
+  class FakeShared implements TextSharedCache {
+    readonly values = new Map<string, string>();
+    shouldFail = false;
+
+    getMany(keys: readonly string[]): Promise<(string | undefined)[]> {
+      return Promise.resolve(keys.map((k) => this.values.get(k)));
+    }
+    async setMany(entries: readonly (readonly [string, string])[]): Promise<void> {
+      await Promise.resolve();
+      if (this.shouldFail) {
+        throw new ServiceUnavailableError();
+      }
+      for (const [k, v] of entries) {
+        this.values.set(k, v);
+      }
+    }
+    delete(keys: readonly string[]): Promise<number> {
+      keys.forEach((k) => this.values.delete(k));
+      return Promise.resolve(keys.length);
+    }
+    addToSet(): Promise<void> {
+      return Promise.resolve();
+    }
+    members(): Promise<string[]> {
+      return Promise.resolve([]);
+    }
+  }
+
+  const keyOf = (key: string): CacheKey => ({ key, subject: 'catalog' });
+
+  /** Collects the unhandled rejections while `work` runs and a moment after it. */
+  const unhandledOf = async (work: () => Promise<void>): Promise<unknown[]> => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown): void => {
+      unhandled.push(e);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await work();
+      await testTool.settle(20);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+    return unhandled;
+  };
+
+  it('[1.8.1] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
+    const textCache = new TextCache(undefined);
+    let failSlow: (e: unknown) => void = () => undefined;
+    const unhandled = await unhandledOf(async () => {
+      // The first read fetches a and b; the second joins b and fetches c itself, which fails first.
+      const first = testTool.rejectionOf(
+        textCache.read(
+          [keyOf('a'), keyOf('b')],
+          () =>
+            new Promise<ReadonlyMap<string, string>>((_resolve, reject) => {
+              failSlow = reject;
+            }),
+        ),
+      );
+      const second = testTool.rejectionOf(
+        textCache.read([keyOf('b'), keyOf('c')], () =>
+          Promise.reject(new ServiceUnavailableError()),
+        ),
+      );
+      await testTool.settle(10);
+      failSlow(new ServiceUnavailableError());
+      expect(await second).toBeInstanceOf(ServiceUnavailableError);
+      expect(await first).toBeInstanceOf(ServiceUnavailableError);
+    });
+    expect(unhandled).toEqual([]);
+  });
+
+  it('[1.8.2] overlapping reads whose shared cache fails its writes leave no rejection unhandled', async () => {
+    const shared = new FakeShared();
+    shared.shouldFail = true;
+    const textCache = new TextCache(shared);
+    let answerSlow: (found: ReadonlyMap<string, string>) => void = () => undefined;
+    const unhandled = await unhandledOf(async () => {
+      const first = testTool.rejectionOf(
+        textCache.read(
+          [keyOf('a'), keyOf('b')],
+          () =>
+            new Promise<ReadonlyMap<string, string>>((resolve) => {
+              answerSlow = resolve;
+            }),
+        ),
+      );
+      await testTool.settle();
+      const second = testTool.rejectionOf(
+        textCache.read([keyOf('b'), keyOf('c')], () => Promise.resolve(new Map([['c', 'C']]))),
+      );
+      await testTool.settle(10);
+      answerSlow(new Map([['b', 'B']]));
+      expect(await second).toBeInstanceOf(ServiceUnavailableError);
+      expect(await first).toBeInstanceOf(ServiceUnavailableError);
+    });
+    expect(unhandled).toEqual([]);
+  });
+
+  it('[1.8.3] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
+    const shared = new FakeShared();
+    shared.values.set('i18n:a', '{not json');
+    shared.values.set('i18n:b', '42');
+    shared.values.set('i18n:c', JSON.stringify({ v: 'C' }));
+    const textCache = new TextCache(shared);
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+    });
+    const fetched: string[] = [];
+    const found = await textCache.read([keyOf('a'), keyOf('b'), keyOf('c')], (keys) => {
+      fetched.push(...keys.map((k) => k.key));
+      return Promise.resolve(new Map([['a', 'A']]));
+    });
+    expect(Object.fromEntries(found)).toEqual({ a: 'A', b: undefined, c: 'C' });
+    expect(fetched).toEqual(['a', 'b']);
+    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+    expect(lines.split('a cached text is not readable').length).toBe(3);
+    expect(shared.values.get('i18n:a')).toBe(JSON.stringify({ v: 'A' }));
+  });
+});
+
+describe('[1.9] the bound of the local cache', () => {
+  const keyIn = (key: string, subject: string): CacheKey => ({ key, subject });
+  const found = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> =>
+    Promise.resolve(
+      new Map(
+        keys.filter((k) => !k.key.startsWith('none')).map((k) => [k.key, k.key.toUpperCase()]),
+      ),
+    );
+
+  it('[1.9.1] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
+    const textCache = new TextCache(undefined, 3);
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+    });
+    // Resource keys from requests, found and missing: without a limit every one would stay.
+    for (let index = 0; index < 100; index++) {
+      await textCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
+      await textCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
+    }
+    expect(textCache.size).toBe(3);
+    expect(textCache.subjectCount).toBeLessThanOrEqual(3);
+    expect(textCache.evicted).toBe(197);
+    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+    expect(lines.split('the local text cache is full').length).toBe(2);
+  });
+
+  it('[1.9.2] a read keeps an entry recent; the evicted one is read from the server again', async () => {
+    const textCache = new TextCache(undefined, 2);
+    const fetched: string[] = [];
+    const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
+      fetched.push(...keys.map((k) => k.key));
+      return found(keys);
+    };
+    await textCache.read([keyIn('a', 'sa')], counting);
+    await textCache.read([keyIn('b', 'sb')], counting);
+    await textCache.read([keyIn('a', 'sa')], counting);
+    await textCache.read([keyIn('c', 'sc')], counting);
+    await textCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
+    expect(fetched).toEqual(['a', 'b', 'c', 'b']);
+    // The subjects follow the entries: clearing an evicted subject finds nothing.
+    await textCache.clear(['sc']);
+    expect(textCache.size).toBe(2);
+  });
+
+  it('[1.9.3] an expired entry is deleted when it is found, with its subject', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const textCache = new TextCache(undefined);
+    await textCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
+    expect(textCache.size).toBe(2);
+    vi.setSystemTime(Date.now() + 301_000);
+    await textCache
+      .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
+      .catch(() => undefined);
+    expect(textCache.size).toBe(1);
+    expect(textCache.subjectCount).toBe(1);
+  });
+
+  it('[1.9.4] the limit is set with configure; a wrong one is a developer error', () => {
+    const reader = new FakeReader();
+    expect(() => {
+      textClient.configure({ mode: 'server', reader, maxLocalEntries: 0 });
+    }).toThrow(DeveloperError);
+    expect(textClient.mode).toBeUndefined();
+    expect(() => {
+      textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
+    }).not.toThrow();
   });
 });

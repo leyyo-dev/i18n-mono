@@ -1,7 +1,7 @@
 import './guard.ts';
 
 export type { TextQuery, TextReader, TextSender } from './channels.ts';
-export type { TextSharedCache } from './text-cache.ts';
+export { TEXT_CACHE_MAX_LOCAL_ENTRIES, type TextSharedCache } from './text-cache.ts';
 export {
   textHub,
   type BundleListener,

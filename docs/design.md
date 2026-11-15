@@ -180,8 +180,20 @@ take is answered with 401 before its change is used:
 A JWT of a call comes from `tokenProvider` of the `HttpClient` (made for every request); other
 headers (an API key in `Api-Key`, a signature) from the `headers` option of a channel. The
 `HttpClient` alone writes `Authorization` and the correlation header, the channel alone
-`Content-Type`, `Content-Length` and `Host`; they are refused elsewhere. A webhook reaches one pod:
-with several pods the client needs a shared cache or a broker.
+`Content-Type`, `Content-Length` and `Host`; they are refused elsewhere. The webhook checks its
+key in a check of the `request` stage, before the body is read as input, so a caller without it
+never gets a 422 that shows the shape of a change (2026-11-15).
+
+A webhook reaches one pod. It clears the shared cache and the local cache of that pod; a shared
+cache alone does not reach the local caches of the other pods, which keep the old texts until they
+expire (10 minutes, 5 for a missing text). Every pod clears at once only through the hub: the
+service relays the change on the text topics (`brokerTextNotifier` in the handlers of the webhook)
+or the text server publishes on a broker; the hub of `@leyyo/core` only hears topics, so the
+webhook cannot publish by itself (2026-11-15).
+
+The local cache of a pod is a least-recently-used one of at most 50,000 entries
+(`maxLocalEntries`): its keys multiply by language, catalog or resource key and variation, and
+resource keys (product ids) may come from requests (2026-11-15).
 
 ## 6. Languages
 

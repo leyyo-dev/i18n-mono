@@ -24,13 +24,11 @@ export {
   TextReadApi,
   TextResourceApi,
 } from './api.ts';
-export {
-  InvalidTextError,
-  LanguageNotEditableError,
-  TextFileVersionError,
-  TextNotFoundError,
-  UnknownLanguageError,
-} from './errors.ts';
+export { InvalidTextError } from './errors/invalid-text.error.ts';
+export { LanguageNotEditableError } from './errors/language-not-editable.error.ts';
+export { TextFileVersionError } from './errors/text-file-version.error.ts';
+export { TextNotFoundError } from './errors/text-not-found.error.ts';
+export { UnknownLanguageError } from './errors/unknown-language.error.ts';
 export { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
 export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts';
 export { textCheck, type TextCheck } from './text-check.ts';

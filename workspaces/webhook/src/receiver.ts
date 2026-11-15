@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  defineCheck,
   DeveloperError,
   Fqn,
+  testResets,
   UnauthorizedError,
   type AnyClass,
   type HandlerContext,
@@ -86,24 +88,40 @@ export const textWebhookAuth: TextWebhookAuth = new TextWebhookAuthImpl();
 let made: AnyClass | undefined;
 let handlers: TextWebhookOptions | undefined;
 
-/** Refuses a call that `auth` does not take; a call without a request is refused too. */
-async function verify(ctx: HandlerContext | undefined): Promise<void> {
-  const request = ctx?.find(HTTP_REQUEST);
-  const auth = handlers?.auth;
-  if (request === undefined || auth === undefined || !(await auth(request.headers))) {
-    throw new UnauthorizedError('The call of the text webhook is not authenticated');
-  }
-}
+/**
+ * Refuses a call that `auth` does not take with 401 (a call without a request too). A check of the
+ * `request` stage: it runs before the input pipeline, so a caller without the key never makes the
+ * service read, cast or validate the body, and never learns its shape from a 422.
+ */
+const webhookCheck = defineCheck({
+  fqn: 'leyyo.i18n.webhook.TextWebhookCheck',
+  contexts: ['http'],
+  failure: UnauthorizedError,
+  stage: 'request',
+  callback: async (ctx: HandlerContext) => {
+    const request = ctx.find(HTTP_REQUEST);
+    const auth = handlers?.auth;
+    return request !== undefined && auth !== undefined && (await auth(request.headers));
+  },
+});
+
+const TextWebhookCheck = webhookCheck.factory(() => webhookCheck.decorate());
 
 /**
  * Opens the webhook of a service (`TextChangeApi`: `POST /leyyo/catalogs`, `/leyyo/resources`,
- * `/leyyo/bundles` under the service's context path). Every call is checked by `auth` first (401
- * when it does not take it) and its change by `textCheck` (422 when it breaks the model); then the
- * change is applied to `textClient` (the caches of this pod and the shared one) and given to the
- * handlers. A webhook reaches one pod; with several pods and only a local cache, the others see
- * the change after their cache time (10 minutes), so a service of several pods takes a shared
- * cache or a broker. Calling it again gives the same class with the new options.
- * @throws {DeveloperError} `leyyo.i18n.webhook.no-auth` without `auth`.
+ * `/leyyo/bundles` under the service's context path). Every call is checked by `auth` first, before
+ * its body is read as input (401 when it does not take it), then its change by `textCheck` (422
+ * when it breaks the model); then the change is applied to `textClient` (the local cache of this
+ * pod and the shared one) and given to the handlers.
+ *
+ * A webhook reaches one pod. The shared cache is cleared, but the other pods keep the old texts in
+ * their local cache until it expires (10 minutes for a found text, 5 for a missing one), with or
+ * without a shared cache. To clear them at once, the service relays the change on the topics its
+ * pods hear through `textHub` (`brokerTextNotifier` of `@leyyo/i18n-broker` in `onCatalogs`,
+ * `onResources`, `onBundle`), or the text server publishes on a broker in the first place.
+ * @throws {DeveloperError} `leyyo.i18n.webhook.no-auth` without `auth`;
+ * `leyyo.i18n.webhook.opened-twice` when it was opened already (one webhook, one `auth`, per
+ * process).
  */
 export function textWebhookApi(options: TextWebhookOptions): AnyClass {
   if (typeof (options as Partial<TextWebhookOptions> | undefined)?.auth !== 'function') {
@@ -112,27 +130,35 @@ export function textWebhookApi(options: TextWebhookOptions): AnyClass {
       fix: 'Give the key the notifier sends: textWebhookApi({ auth: textWebhookAuth.apiKey(key) }),\nor a check of the headers: textWebhookApi({ auth: (headers) => ... }).',
     });
   }
+  if (handlers !== undefined) {
+    throw new DeveloperError(
+      'leyyo.i18n.webhook.opened-twice',
+      'The text webhook is opened twice',
+      {
+        hint: 'The routes of the webhook are one controller per process; a second call would replace the auth of the first for every call.',
+        fix: 'Call textWebhookApi({ auth, ... }) once, at start, and mount the class it gives.',
+      },
+    );
+  }
   handlers = options;
   if (made === undefined) {
     @Fqn('leyyo.i18n.webhook.TextChangeController')
     @Controller()
+    @TextWebhookCheck()
     class TextChangeController extends TextChangeApi {
-      override async catalogs(input: CatalogsChangeInput, ctx?: HandlerContext): Promise<void> {
-        await verify(ctx);
+      override async catalogs(input: CatalogsChangeInput): Promise<void> {
         const change = textCheck.catalogsChange({ catalogs: input.catalogs });
         await textClient.applyCatalogs(change);
         await handlers?.onCatalogs?.(change);
       }
 
-      override async resources(input: ResourcesChangeInput, ctx?: HandlerContext): Promise<void> {
-        await verify(ctx);
+      override async resources(input: ResourcesChangeInput): Promise<void> {
         const change = textCheck.resourcesChange({ entity: input.entity, values: input.values });
         await textClient.applyResources(change);
         await handlers?.onResources?.(change);
       }
 
-      override async bundles(input: BundleChangeInput, ctx?: HandlerContext): Promise<void> {
-        await verify(ctx);
+      override async bundles(input: BundleChangeInput): Promise<void> {
         const change = textCheck.bundleChange({ bundle: input.bundle, catalogs: input.catalogs });
         await textClient.applyBundle(change);
         await handlers?.onBundle?.(change);
@@ -142,3 +168,8 @@ export function textWebhookApi(options: TextWebhookOptions): AnyClass {
   }
   return made;
 }
+
+// Back to the start in a test: testResets.$testRun() of @leyyo/core; the class stays, its options go.
+testResets.register('leyyo.i18n.webhook', () => {
+  handlers = undefined;
+});

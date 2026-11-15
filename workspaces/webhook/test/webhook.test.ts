@@ -260,4 +260,19 @@ describe('[1.2] security of the webhook', () => {
     expect(heard.length).toBe(count);
     expect(({} as Record<string, unknown>)['company.p.Polluted']).toBeUndefined();
   });
+  it('[1.2.4] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
+    for (const body of [{ catalogs: null }, { catalogs: 'x'.repeat(10_000) }, null]) {
+      expect(await post('/leyyo/catalogs', body)).toBeInstanceOf(UnauthorizedError);
+      expect(await post('/leyyo/resources', body, 'wrong')).toBeInstanceOf(UnauthorizedError);
+    }
+  });
+
+  it('[1.2.5] a second textWebhookApi never replaces the auth of the first', async () => {
+    expect(testTool.codeOf(() => textWebhookApi({ auth: () => true }))).toBe(
+      'leyyo.i18n.webhook.opened-twice',
+    );
+    expect(await post('/leyyo/catalogs', { catalogs: {} }, 'wrong')).toBeInstanceOf(
+      UnauthorizedError,
+    );
+  });
 });

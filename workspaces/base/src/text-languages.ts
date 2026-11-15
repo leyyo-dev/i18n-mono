@@ -1,5 +1,6 @@
 import { DeveloperError, LanguageCodeItems, type LanguageCode } from '@leyyo/core';
-import { LanguageNotEditableError, UnknownLanguageError } from './errors.ts';
+import { LanguageNotEditableError } from './errors/language-not-editable.error.ts';
+import { UnknownLanguageError } from './errors/unknown-language.error.ts';
 import type { TextDoc, TextLanguageMap, TextLanguages, TextValue } from './types.ts';
 
 /** What a check of a written text is about, for its errors. */
