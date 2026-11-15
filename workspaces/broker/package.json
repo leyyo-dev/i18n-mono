@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-broker",
-  "version": "0.1.19",
+  "version": "2.0.0",
   "description": "Text changes of a Leyyo text server over a broker: topics per catalog, entity and bundle, the listeners of a service and the publisher of the server",
   "keywords": [
     "leyyo",
@@ -60,14 +60,14 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^4.1.220",
-    "@leyyo/broker": "^4.1.54",
-    "@leyyo/i18n": "^0.1.0",
-    "@leyyo/i18n-client": "^0.1.0"
+    "@leyyo/core": "^2.0.0",
+    "@leyyo/broker": "^2.0.0",
+    "@leyyo/i18n": "^2.0.0",
+    "@leyyo/i18n-client": "^2.0.0"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.223",
-    "@leyyo/broker": "^4.1.54",
+    "@leyyo/core": "^2.0.0",
+    "@leyyo/broker": "^2.0.0",
     "@leyyo/i18n": "*",
     "@leyyo/i18n-client": "*"
   },
