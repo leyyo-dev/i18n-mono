@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, onTestFinished, test, vi } from 'vitest';
+import { strict as assert } from 'node:assert';
 import {
   DeveloperError,
   ErrorDef,
@@ -8,7 +9,7 @@ import {
   UnprocessableContentError,
   type HubTopics,
 } from '@leyyo/core';
-import { testTool } from '@leyyo/core/testing';
+import { testMatch, testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { InvalidTextError, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
 import {
@@ -99,39 +100,39 @@ afterEach(() => {
 });
 
 describe('[1.1] reads', () => {
-  it('[1.1.1] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
+  test('[1.1.1] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const first = await textClient.bundleValues(['company.p.web', 'company.none']);
-    expect(Object.keys(first)).toEqual([
+    testMatch.same(Object.keys(first), [
       'company.p.Task#properties',
       'company.p#errors',
       'company.p.TaskStatus',
     ]);
     await textClient.bundleValues(['company.p.web', 'company.none']);
-    expect(await textClient.catalogValues(['company.p.TaskStatus', 'company.x'])).toEqual({
+    testMatch.same(await textClient.catalogValues(['company.p.TaskStatus', 'company.x']), {
       'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
     });
     await textClient.catalogValues(['company.x']);
-    expect(reader.calls).toEqual([
+    testMatch.same(reader.calls, [
       'bundles company.p.web',
       'bundles company.none',
       'catalogs company.x {}',
     ]);
   });
 
-  it('[1.1.2] variations are part of the key; plain reads are kept apart by language', async () => {
+  test('[1.1.2] variations are part of the key; plain reads are kept apart by language', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader, variations: () => ({ tenant: ['acme'] }) });
     const acme = await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
     const plain = await textClient.catalogPlain(['company.p.Task#properties'], 'tr', {});
-    expect(acme).toEqual({ 'company.p.Task#properties': { code: 'İş no' } });
-    expect(plain).toEqual({ 'company.p.Task#properties': { code: 'Görev no' } });
+    testMatch.same(acme, { 'company.p.Task#properties': { code: 'İş no' } });
+    testMatch.same(plain, { 'company.p.Task#properties': { code: 'Görev no' } });
     await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
-    expect(reader.calls.filter((c) => c !== 'languages').length).toBe(2);
+    assert.equal(reader.calls.filter((c) => c !== 'languages').length, 2);
   });
 
-  it('[1.1.3] concurrent reads of one key go to the server once', async () => {
+  test('[1.1.3] concurrent reads of one key go to the server once', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     await Promise.all([
@@ -140,7 +141,7 @@ describe('[1.1] reads', () => {
       textClient.resourceValues('company.P', ['1|01', 'none']),
       textClient.resourceValues('company.P', ['1|01']),
     ]);
-    expect(reader.calls).toEqual([
+    testMatch.same(reader.calls, [
       'catalogs company.p.TaskStatus {}',
       'resources company.P 1|01,none',
     ]);
@@ -148,7 +149,7 @@ describe('[1.1] reads', () => {
 });
 
 describe('[1.2] changes', () => {
-  it('[1.2.1] a change is kept as the read without variations and clears the others', async () => {
+  test('[1.2.1] a change is kept as the read without variations and clears the others', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const names: string[][] = [];
@@ -159,25 +160,25 @@ describe('[1.2] changes', () => {
     await textClient.applyCatalogs({
       catalogs: { 'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } } },
     });
-    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({
+    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } },
     });
     await textClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
-    expect(reader.calls.filter((c) => c.includes('acme')).length).toBe(2);
+    assert.equal(reader.calls.filter((c) => c.includes('acme')).length, 2);
     await textClient.applyCatalogs({ catalogs: { 'company.p.Task#properties': {} } });
-    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({});
+    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {});
     await textClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
-    expect(await textClient.bundleCatalogs('company.p.web')).toEqual(['company.p.TaskStatus']);
-    expect(names).toEqual([
+    testMatch.same(await textClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
+    testMatch.same(names, [
       ['company.p.Task#properties'],
       ['company.p.Task#properties'],
       ['company.p.web'],
     ]);
   });
 
-  it('[1.2.2] a source gives the bundles by language for common-i18n', async () => {
+  test('[1.2.2] a source gives the bundles by language for common-i18n', async () => {
     textClient.configure({ mode: 'server', reader: new FakeReader() });
-    expect(await textClient.source(['company.p.web']).load()).toEqual({
+    testMatch.same(await textClient.source(['company.p.web']).load(), {
       tr: {
         'company.p.Task': { property: { code: 'Görev no' } },
         'company.p.error': { OrderLockedError: 'Sipariş {{id}} kilitli' },
@@ -190,7 +191,7 @@ describe('[1.2] changes', () => {
       },
     });
   });
-  it('[1.2.3] a source keeps the names of the server as keys, never reaching the prototype', async () => {
+  test('[1.2.3] a source keeps the names of the server as keys, never reaching the prototype', async () => {
     const reader = new FakeReader();
     reader.catalogsOf['company.p.web'] = {
       'company.p.Polluted': JSON.parse('{"k":{"__proto__":"x"}}') as TextDoc,
@@ -198,58 +199,63 @@ describe('[1.2] changes', () => {
     textClient.configure({ mode: 'server', reader });
     try {
       const loaded = await textClient.source(['company.p.web']).load();
-      expect(({} as Record<string, unknown>)['company.p.Polluted']).toBeUndefined();
-      expect(loaded['__proto__']?.['company.p.Polluted']).toEqual({ k: 'x' });
+      assert.equal(({} as Record<string, unknown>)['company.p.Polluted'], undefined);
+      testMatch.same(loaded['__proto__']?.['company.p.Polluted'], { k: 'x' });
     } finally {
       delete (Object.prototype as Record<string, unknown>)['company.p.Polluted'];
     }
   });
 
-  it('[1.2.4] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
+  test('[1.2.4] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const bad: unknown[] = [{ catalogs: { 'company.p.Task#properties': null } }, {}];
     for (const change of bad) {
-      await expect(
+      await assert.rejects(
         textClient.applyCatalogs(change as Parameters<typeof textClient.applyCatalogs>[0]),
-      ).rejects.toBeInstanceOf(InvalidTextError);
+        InvalidTextError,
+      );
     }
-    await expect(
+    await assert.rejects(
       textClient.applyCatalogs({
         catalogs: JSON.parse('{"company.p.Task#properties":{"k":{"__proto__":"x"}}}') as Record<
           string,
           TextDoc
         >,
       }),
-    ).rejects.toBeInstanceOf(InvalidTextError);
-    await expect(
+      InvalidTextError,
+    );
+    await assert.rejects(
       textClient.applyResources({
         entity: 'company.P',
         values: { '1': null as unknown as TextDoc },
       }),
-    ).rejects.toBeInstanceOf(InvalidTextError);
-    await expect(
+      InvalidTextError,
+    );
+    await assert.rejects(
       textClient.applyBundle({ bundle: 'company.p.web' } as Parameters<
         typeof textClient.applyBundle
       >[0]),
-    ).rejects.toBeInstanceOf(InvalidTextError);
-    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({
+      InvalidTextError,
+    );
+    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
     });
   });
 });
 
 describe('[1.3] modes and setup', () => {
-  it('[1.3.1] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
+  test('[1.3.1] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
     const keyOf = (e: unknown): string => (e as DeveloperError).message;
-    await expect(textClient.catalogValues(['a.b'])).rejects.toBeInstanceOf(DeveloperError);
+    await assert.rejects(textClient.catalogValues(['a.b']), DeveloperError);
     textClient.configure({ mode: 'app', reader: new FakeReader() });
     const wrong = await testTool.rejectionOf(textClient.resourceValues('company.P', ['1']));
-    expect(wrong).toBeInstanceOf(DeveloperError);
+    assert.ok(wrong instanceof DeveloperError);
     const sent: unknown[] = [];
-    await expect(
+    await assert.rejects(
       textClient.sendResource('company.P', '1', { name: { tr: 'A' } }),
-    ).rejects.toBeInstanceOf(DeveloperError);
+      DeveloperError,
+    );
     textClient.configure({
       mode: 'app',
       reader: new FakeReader(),
@@ -261,34 +267,34 @@ describe('[1.3] modes and setup', () => {
       },
     });
     await textClient.sendResource('company.P', '1', { name: { tr: 'A' } });
-    expect(sent).toEqual([{ entity: 'company.P', key: '1', values: { name: { tr: 'A' } } }]);
+    testMatch.same(sent, [{ entity: 'company.P', key: '1', values: { name: { tr: 'A' } } }]);
     const reserved = await testTool.rejectionOf(
       textClient.catalogValues(['a.b'], { names: ['x'] }),
     );
-    expect(reserved).toBeInstanceOf(DeveloperError);
-    expect(keyOf(reserved)).toBeTypeOf('string');
-    expect(() => {
+    assert.ok(reserved instanceof DeveloperError);
+    assert.equal(typeof keyOf(reserved), 'string');
+    assert.throws(() => {
       textClient.configure({ mode: 'none' as 'app', reader: new FakeReader() });
-    }).toThrow(DeveloperError);
+    }, DeveloperError);
   });
 });
 
 describe('[1.4] languages', () => {
-  it('[1.4.1] a plain read takes the language as the server does; aliases share the cache', async () => {
+  test('[1.4.1] a plain read takes the language as the server does; aliases share the cache', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const tr = await textClient.catalogPlain(['company.p.TaskStatus'], 'tr', {});
     const az = await textClient.catalogPlain(['company.p.TaskStatus'], 'az-AZ', {});
     const unknown = await textClient.catalogPlain(['company.p.TaskStatus'], 'foobar', {});
-    expect(az).toEqual(tr);
-    expect(unknown).toEqual({ 'company.p.TaskStatus': { todo: 'Todo' } });
-    expect(reader.calls.filter((c) => c === 'languages').length).toBe(1);
-    expect(reader.calls.filter((c) => c.startsWith('catalogs')).length).toBe(2);
+    testMatch.same(az, tr);
+    testMatch.same(unknown, { 'company.p.TaskStatus': { todo: 'Todo' } });
+    assert.equal(reader.calls.filter((c) => c === 'languages').length, 1);
+    assert.equal(reader.calls.filter((c) => c.startsWith('catalogs')).length, 2);
   });
 });
 
 describe('[1.5] the texts of common-i18n', () => {
-  it('[1.5.1] catalogs become txt roots; a live source loads the changed error texts again', async () => {
+  test('[1.5.1] catalogs become txt roots; a live source loads the changed error texts again', async () => {
     @ErrorDef({ fqn: 'company.p.OrderLockedError', message: 'order locked' })
     class OrderLockedError extends UnprocessableContentError {}
     textClient.configure({ mode: 'server', reader: new FakeReader() });
@@ -297,25 +303,26 @@ describe('[1.5] the texts of common-i18n', () => {
       texts.$testReset();
     });
     await texts.loadRemote();
-    expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe('Sipariş 7 kilitli');
-    expect(texts.find('company.p.Task', 'property.code', { language: 'en' })).toBe('Task no');
-    expect(texts.find('company.p.TaskStatus', 'todo', { language: 'en' })).toBe('Todo');
+    assert.equal(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr'), 'Sipariş 7 kilitli');
+    assert.equal(texts.find('company.p.Task', 'property.code', { language: 'en' }), 'Task no');
+    assert.equal(texts.find('company.p.TaskStatus', 'todo', { language: 'en' }), 'Todo');
     await textClient.applyCatalogs({
       catalogs: { 'company.p#errors': { OrderLockedError: { tr: 'Sipariş {{id}} başkasında' } } },
     });
     await vi.waitFor(() => {
-      expect(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr')).toBe(
+      assert.equal(
+        errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr'),
         'Sipariş 7 başkasında',
       );
     });
     await textClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
   });
 
-  it('[1.5.2] a source that is not live is loaded only on demand', async () => {
+  test('[1.5.2] a source that is not live is loaded only on demand', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const source = textClient.source(['company.p.web']);
-    expect('watch' in source).toBe(false);
+    assert.equal('watch' in source, false);
     const stop = textClient.onChange(() => {
       throw new Error('never');
     });
@@ -325,7 +332,7 @@ describe('[1.5] the texts of common-i18n', () => {
 });
 
 describe('[1.6] through the hub', () => {
-  it('[1.6.1] a live source needs its catalogs from the hub and loads the texts again on a change', async () => {
+  test('[1.6.1] a live source needs its catalogs from the hub and loads the texts again on a change', async () => {
     @ErrorDef({ fqn: 'company.q.OrderLockedError', message: 'order locked' })
     class OrderLockedError extends UnprocessableContentError {}
     let deliver:
@@ -353,21 +360,21 @@ describe('[1.6] through the hub', () => {
     texts.useRemote(textClient.source(['company.q.web'], { isLive: true }));
     await texts.loadRemote();
     await vi.waitFor(() => {
-      expect(subscribed).toContain('company.q.errors.i18n-catalog-changed');
+      assert.ok(subscribed.includes('company.q.errors.i18n-catalog-changed'));
     });
-    expect(subscribed).toContain('company.q.web.i18n-bundle-changed');
-    expect(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en')).toBe('Order 3 is locked');
+    assert.ok(subscribed.includes('company.q.web.i18n-bundle-changed'));
+    assert.equal(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is locked');
     await deliver?.('company.q.errors.i18n-catalog-changed', 'company.q#errors', {
       catalogs: { 'company.q#errors': { OrderLockedError: { en: 'Order {{id}} is held' } } },
     });
     await vi.waitFor(() => {
-      expect(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en')).toBe('Order 3 is held');
+      assert.equal(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is held');
     });
   });
 });
 
 describe('[1.7] malformed messages', () => {
-  it('[1.7.1] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
+  test('[1.7.1] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
     let deliver:
       ((topic: string, key: string | undefined, data: unknown) => Promise<void>) | undefined;
     const topics: HubTopics = {
@@ -389,7 +396,7 @@ describe('[1.7] malformed messages', () => {
       hub.$testReset();
     });
     await vi.waitFor(() => {
-      expect(deliver).toBeDefined();
+      assert.notEqual(deliver, undefined);
     });
     const topic = 'company.p.task-status.i18n-catalog-changed';
     // Without a writer the logger of leyyo/core writes to the console: the drop is a warning.
@@ -402,13 +409,13 @@ describe('[1.7] malformed messages', () => {
     await deliver?.(topic, 'company.p.TaskStatus', {});
     await deliver?.(topic, 'company.p.TaskStatus', { catalogs: { 'company.p.TaskStatus': null } });
     const lines = [...warned.mock.calls, ...failed.mock.calls].map((c) => String(c[0])).join('');
-    expect(lines.split('a malformed text change was dropped').length).toBe(3);
-    expect(lines).not.toContain('a hub topic listener failed');
-    expect(heard).toEqual([]);
+    assert.equal(lines.split('a malformed text change was dropped').length, 3);
+    assert.ok(!lines.includes('a hub topic listener failed'));
+    testMatch.same(heard, []);
     await deliver?.(topic, 'company.p.TaskStatus', {
       catalogs: { 'company.p.TaskStatus': { todo: { en: 'To do' } } },
     });
-    expect(heard).toEqual([{ 'company.p.TaskStatus': { todo: { en: 'To do' } } }]);
+    testMatch.same(heard, [{ 'company.p.TaskStatus': { todo: { en: 'To do' } } }]);
   });
 });
 
@@ -460,7 +467,7 @@ describe('[1.8] the text cache', () => {
     return unhandled;
   };
 
-  it('[1.8.1] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
+  test('[1.8.1] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
     const textCache = new TextCache(undefined);
     let failSlow: (e: unknown) => void = () => undefined;
     const unhandled = await unhandledOf(async () => {
@@ -481,13 +488,13 @@ describe('[1.8] the text cache', () => {
       );
       await testTool.settle(10);
       failSlow(new ServiceUnavailableError());
-      expect(await second).toBeInstanceOf(ServiceUnavailableError);
-      expect(await first).toBeInstanceOf(ServiceUnavailableError);
+      assert.ok((await second) instanceof ServiceUnavailableError);
+      assert.ok((await first) instanceof ServiceUnavailableError);
     });
-    expect(unhandled).toEqual([]);
+    testMatch.same(unhandled, []);
   });
 
-  it('[1.8.2] overlapping reads whose shared cache fails its writes leave no rejection unhandled', async () => {
+  test('[1.8.2] overlapping reads whose shared cache fails its writes leave no rejection unhandled', async () => {
     const shared = new FakeShared();
     shared.shouldFail = true;
     const textCache = new TextCache(shared);
@@ -508,13 +515,13 @@ describe('[1.8] the text cache', () => {
       );
       await testTool.settle(10);
       answerSlow(new Map([['b', 'B']]));
-      expect(await second).toBeInstanceOf(ServiceUnavailableError);
-      expect(await first).toBeInstanceOf(ServiceUnavailableError);
+      assert.ok((await second) instanceof ServiceUnavailableError);
+      assert.ok((await first) instanceof ServiceUnavailableError);
     });
-    expect(unhandled).toEqual([]);
+    testMatch.same(unhandled, []);
   });
 
-  it('[1.8.3] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
+  test('[1.8.3] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
     const shared = new FakeShared();
     shared.values.set('i18n:a', '{not json');
     shared.values.set('i18n:b', '42');
@@ -529,11 +536,11 @@ describe('[1.8] the text cache', () => {
       fetched.push(...keys.map((k) => k.key));
       return Promise.resolve(new Map([['a', 'A']]));
     });
-    expect(Object.fromEntries(found)).toEqual({ a: 'A', b: undefined, c: 'C' });
-    expect(fetched).toEqual(['a', 'b']);
+    testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined, c: 'C' });
+    testMatch.same(fetched, ['a', 'b']);
     const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    expect(lines.split('a cached text is not readable').length).toBe(3);
-    expect(shared.values.get('i18n:a')).toBe(JSON.stringify({ v: 'A' }));
+    assert.equal(lines.split('a cached text is not readable').length, 3);
+    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
   });
 });
 
@@ -546,7 +553,7 @@ describe('[1.9] the bound of the local cache', () => {
       ),
     );
 
-  it('[1.9.1] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
+  test('[1.9.1] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
     const textCache = new TextCache(undefined, 3);
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     onTestFinished(() => {
@@ -557,14 +564,14 @@ describe('[1.9] the bound of the local cache', () => {
       await textCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
       await textCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
     }
-    expect(textCache.size).toBe(3);
-    expect(textCache.subjectCount).toBeLessThanOrEqual(3);
-    expect(textCache.evicted).toBe(197);
+    assert.equal(textCache.size, 3);
+    assert.ok(textCache.subjectCount <= 3);
+    assert.equal(textCache.evicted, 197);
     const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    expect(lines.split('the local text cache is full').length).toBe(2);
+    assert.equal(lines.split('the local text cache is full').length, 2);
   });
 
-  it('[1.9.2] a read keeps an entry recent; the evicted one is read from the server again', async () => {
+  test('[1.9.2] a read keeps an entry recent; the evicted one is read from the server again', async () => {
     const textCache = new TextCache(undefined, 2);
     const fetched: string[] = [];
     const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
@@ -576,36 +583,36 @@ describe('[1.9] the bound of the local cache', () => {
     await textCache.read([keyIn('a', 'sa')], counting);
     await textCache.read([keyIn('c', 'sc')], counting);
     await textCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
-    expect(fetched).toEqual(['a', 'b', 'c', 'b']);
+    testMatch.same(fetched, ['a', 'b', 'c', 'b']);
     // The subjects follow the entries: clearing an evicted subject finds nothing.
     await textCache.clear(['sc']);
-    expect(textCache.size).toBe(2);
+    assert.equal(textCache.size, 2);
   });
 
-  it('[1.9.3] an expired entry is deleted when it is found, with its subject', async () => {
+  test('[1.9.3] an expired entry is deleted when it is found, with its subject', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
     const textCache = new TextCache(undefined);
     await textCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
-    expect(textCache.size).toBe(2);
+    assert.equal(textCache.size, 2);
     vi.setSystemTime(Date.now() + 301_000);
     await textCache
       .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
       .catch(() => undefined);
-    expect(textCache.size).toBe(1);
-    expect(textCache.subjectCount).toBe(1);
+    assert.equal(textCache.size, 1);
+    assert.equal(textCache.subjectCount, 1);
   });
 
-  it('[1.9.4] the limit is set with configure; a wrong one is a developer error', () => {
+  test('[1.9.4] the limit is set with configure; a wrong one is a developer error', () => {
     const reader = new FakeReader();
-    expect(() => {
+    assert.throws(() => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 0 });
-    }).toThrow(DeveloperError);
-    expect(textClient.mode).toBeUndefined();
-    expect(() => {
+    }, DeveloperError);
+    assert.equal(textClient.mode, undefined);
+    assert.doesNotThrow(() => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
-    }).not.toThrow();
+    });
   });
 });

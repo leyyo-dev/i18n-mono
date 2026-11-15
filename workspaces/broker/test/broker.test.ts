@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, test, vi } from 'vitest';
+import { strict as assert } from 'node:assert';
+import { testMatch } from '@leyyo/core/testing';
 import { config, envSource, hub, testResets } from '@leyyo/core';
 import { brokerHubTopics } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
@@ -14,7 +16,7 @@ const source = envSource({ env: {} });
 const until = (check: () => boolean): Promise<void> =>
   vi.waitFor(
     () => {
-      expect(check()).toBe(true);
+      assert.equal(check(), true);
     },
     { timeout: 1000, interval: 10 },
   );
@@ -35,7 +37,7 @@ afterAll(async () => {
 });
 
 describe('[1.1] changes over a broker', () => {
-  it('[1.1.1] a catalog heard alone and through a bundle is applied once and given to each', async () => {
+  test('[1.1.1] a catalog heard alone and through a bundle is applied once and given to each', async () => {
     config.load({ sources: [source] });
     const broker = BrokerMemory.create('texts').configure({}).attach();
     await broker.connect();
@@ -67,10 +69,10 @@ describe('[1.1] changes over a broker', () => {
       values: { '1|01': { name: { tr: 'A' } } },
     });
     await until(() => alone.length > 0 && entities.length > 0);
-    expect(viaBundle).toEqual(['company.p.web company.p.Task#properties']);
-    expect(alone).toEqual(['company.p.Task#properties']);
-    expect(entities).toEqual(['company.p.Product 1|01']);
-    expect(await textClient.catalogValues(['company.p.Task#properties'], {})).toEqual({
+    testMatch.same(viaBundle, ['company.p.web company.p.Task#properties']);
+    testMatch.same(alone, ['company.p.Task#properties']);
+    testMatch.same(entities, ['company.p.Product 1|01']);
+    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Kod' } },
     });
     // The bundle gets a catalog: the channel listens to it and gives its texts.
@@ -80,18 +82,18 @@ describe('[1.1] changes over a broker', () => {
       catalogs: ['company.p.Task#properties', 'company.p.TaskStatus'],
     });
     await until(() => viaBundle.length > 1);
-    expect(viaBundle.at(-1)).toBe('company.p.web company.p.TaskStatus');
+    assert.equal(viaBundle.at(-1), 'company.p.web company.p.TaskStatus');
     await channel.whenSynced();
     await notifier.catalogsChanged({ catalogs: { 'company.p.TaskStatus': { todo: { tr: 'T' } } } });
     await until(() => viaBundle.length > 2);
-    expect(viaBundle.at(-1)).toBe('company.p.web company.p.TaskStatus');
+    assert.equal(viaBundle.at(-1), 'company.p.web company.p.TaskStatus');
     await channel.stop();
     await hub.stop();
     hub.$testReset();
     await broker.close();
   });
 
-  it('[1.1.2] resources sent by a service reach the text server; a broken one is dropped', async () => {
+  test('[1.1.2] resources sent by a service reach the text server; a broken one is dropped', async () => {
     const broker = BrokerMemory.create('puts').configure({}).attach();
     await broker.connect();
     const written: unknown[] = [];
@@ -107,7 +109,7 @@ describe('[1.1] changes over a broker', () => {
       values: { n: { tr: 'A' } },
     });
     await until(() => written.length > 0);
-    expect(written).toEqual([{ entity: 'company.P', key: '1', values: { n: { tr: 'A' } } }]);
+    testMatch.same(written, [{ entity: 'company.P', key: '1', values: { n: { tr: 'A' } } }]);
     await subscription.stop();
     await broker.close();
   });

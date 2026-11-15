@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-cache",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "description": "The shared cache of the Leyyo text client over a cache of @leyyo/cache (Redis, Valkey, ...)",
   "keywords": [
     "leyyo",
@@ -60,7 +60,7 @@
     "@leyyo/i18n-client": "^0.1.0"
   },
   "devDependencies": {
-    "@leyyo/core": "^4.1.220",
+    "@leyyo/core": "^4.1.223",
     "@leyyo/cache": "^4.1.42",
     "@leyyo/i18n-client": "*",
     "@leyyo/i18n": "*"

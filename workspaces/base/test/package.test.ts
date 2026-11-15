@@ -1,22 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
+import { testMatch } from '@leyyo/core/testing';
 
 describe('[1.1] package', () => {
-  it('[1.1.1] loads', async () => {
-    await expect(import('@leyyo/i18n')).resolves.toBeDefined();
+  test('[1.1.1] loads', async () => {
+    assert.notEqual(await import('@leyyo/i18n'), undefined);
   });
 });
 
 describe('[1.2] headers', () => {
-  it('[1.2.1] an API key goes in Api-Key; a header the channel writes is refused', async () => {
+  test('[1.2.1] an API key goes in Api-Key; a header the channel writes is refused', async () => {
     const { textHttpAuth } = await import('@leyyo/i18n');
     const { DeveloperError } = await import('@leyyo/core');
-    expect(await textHttpAuth.resolve(textHttpAuth.apiKey('k1'))).toEqual({ 'Api-Key': 'k1' });
-    expect(await textHttpAuth.resolve(textHttpAuth.apiKey(() => 'k2', 'Service-Key'))).toEqual({
+    testMatch.same(await textHttpAuth.resolve(textHttpAuth.apiKey('k1')), { 'Api-Key': 'k1' });
+    testMatch.same(await textHttpAuth.resolve(textHttpAuth.apiKey(() => 'k2', 'Service-Key')), {
       'Service-Key': 'k2',
     });
-    expect(await textHttpAuth.resolve(undefined)).toEqual({});
-    await expect(
+    testMatch.same(await textHttpAuth.resolve(undefined), {});
+    await assert.rejects(
       textHttpAuth.resolve(() => ({ 'Content-Type': 'text/plain' })),
-    ).rejects.toBeInstanceOf(DeveloperError);
+      DeveloperError,
+    );
   });
 });

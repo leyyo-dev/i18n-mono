@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
 import {
   config,
   DeveloperError,
@@ -10,7 +11,7 @@ import {
   testResets,
   type HandlerContext,
 } from '@leyyo/core';
-import { testTool } from '@leyyo/core/testing';
+import { testMatch, testTool } from '@leyyo/core/testing';
 import { HttpClient, httpClients } from '@leyyo/http';
 import { FetchProvider } from '@leyyo/http-fetch';
 import {
@@ -166,12 +167,12 @@ afterAll(async () => {
 });
 
 describe('[1.1] over HTTP', () => {
-  it('[1.1.1] the reader sends the variations; the webhook keeps the client current', async () => {
+  test('[1.1.1] the reader sends the variations; the webhook keeps the client current', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
-    expect(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] })).toEqual({
+    testMatch.same(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] }), {
       'company.p.Task#properties': { code: 'İş no' },
     });
-    expect(await textClient.bundleValues(['company.p.web'], {})).toEqual({
+    testMatch.same(await textClient.bundleValues(['company.p.web'], {}), {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
     });
     // The text server changes the catalog and calls the webhook of the service.
@@ -186,13 +187,13 @@ describe('[1.1] over HTTP', () => {
       catalogs: { 'company.p.Task#properties': changed, 'company.other': {} },
       bundles: { 'company.p.Task#properties': ['company.p.web'] },
     });
-    expect(heard.at(-1)).toEqual({ catalogs: { 'company.p.Task#properties': changed } });
-    expect(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {})).toEqual({
+    testMatch.same(heard.at(-1), { catalogs: { 'company.p.Task#properties': changed } });
+    testMatch.same(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
       'company.p.Task#properties': { code: 'Code' },
     });
   });
 
-  it('[1.1.2] a service in the app mode sends its resources; the server mode reads them', async () => {
+  test('[1.1.2] a service in the app mode sends its resources; the server mode reads them', async () => {
     textClient.configure({
       mode: 'app',
       reader: httpTextReader('texts'),
@@ -202,9 +203,10 @@ describe('[1.1] over HTTP', () => {
       name: { tr: 'Bmw 316 XU' },
     });
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
-    expect(
+    testMatch.same(
       await textClient.resourcePlain('company.p.Product', ['3425678|03', 'none'], 'tr', {}),
-    ).toEqual({ '3425678|03': { name: 'Bmw 316 XU' } });
+      { '3425678|03': { name: 'Bmw 316 XU' } },
+    );
   });
 });
 
@@ -216,32 +218,32 @@ describe('[1.2] security of the webhook', () => {
         .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } }),
     );
 
-  it('[1.2.1] the webhook does not open without auth, nor with an empty key', () => {
-    expect(() =>
-      textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
-    ).toThrow(DeveloperError);
-    expect(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0])).toThrow(
+  test('[1.2.1] the webhook does not open without auth, nor with an empty key', () => {
+    assert.throws(
+      () => textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
       DeveloperError,
     );
-    expect(() => textWebhookAuth.apiKey('')).toThrow(DeveloperError);
+    assert.throws(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0]), DeveloperError);
+    assert.throws(() => textWebhookAuth.apiKey(''), DeveloperError);
   });
 
-  it('[1.2.2] a call without the key or with another one is refused with 401', async () => {
+  test('[1.2.2] a call without the key or with another one is refused with 401', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     const count = heard.length;
     const body = { catalogs: { 'company.p.Task#properties': { code: { en: 'Hacked' } } } };
-    expect(await post('/leyyo/catalogs', body)).toBeInstanceOf(UnauthorizedError);
-    expect(await post('/leyyo/catalogs', body, 'wrong')).toBeInstanceOf(UnauthorizedError);
-    expect(await post('/leyyo/bundles', { bundle: 'company.p.web', catalogs: [] })).toBeInstanceOf(
-      UnauthorizedError,
+    assert.ok((await post('/leyyo/catalogs', body)) instanceof UnauthorizedError);
+    assert.ok((await post('/leyyo/catalogs', body, 'wrong')) instanceof UnauthorizedError);
+    assert.ok(
+      (await post('/leyyo/bundles', { bundle: 'company.p.web', catalogs: [] })) instanceof
+        UnauthorizedError,
     );
-    expect(heard.length).toBe(count);
-    expect(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {})).not.toEqual({
+    assert.equal(heard.length, count);
+    assert.notDeepEqual(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
       'company.p.Task#properties': { code: 'Hacked' },
     });
   });
 
-  it('[1.2.3] a malformed change is refused with 422 and never reaches the prototype', async () => {
+  test('[1.2.3] a malformed change is refused with 422 and never reaches the prototype', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     const count = heard.length;
     const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
@@ -250,29 +252,34 @@ describe('[1.2] security of the webhook', () => {
       { catalogs: { 'company.p.Task#properties': null } },
       { catalogs: null },
     ]) {
-      expect(await post('/leyyo/catalogs', body, 'secret')).toBeInstanceOf(
-        UnprocessableContentError,
+      assert.ok(
+        (await post('/leyyo/catalogs', body, 'secret')) instanceof UnprocessableContentError,
       );
     }
-    expect(
-      await post('/leyyo/resources', { entity: 'company.p.P', values: { '1': null } }, 'secret'),
-    ).toBeInstanceOf(UnprocessableContentError);
-    expect(heard.length).toBe(count);
-    expect(({} as Record<string, unknown>)['company.p.Polluted']).toBeUndefined();
+    assert.ok(
+      (await post(
+        '/leyyo/resources',
+        { entity: 'company.p.P', values: { '1': null } },
+        'secret',
+      )) instanceof UnprocessableContentError,
+    );
+    assert.equal(heard.length, count);
+    assert.equal(({} as Record<string, unknown>)['company.p.Polluted'], undefined);
   });
-  it('[1.2.4] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
+  test('[1.2.4] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
     for (const body of [{ catalogs: null }, { catalogs: 'x'.repeat(10_000) }, null]) {
-      expect(await post('/leyyo/catalogs', body)).toBeInstanceOf(UnauthorizedError);
-      expect(await post('/leyyo/resources', body, 'wrong')).toBeInstanceOf(UnauthorizedError);
+      assert.ok((await post('/leyyo/catalogs', body)) instanceof UnauthorizedError);
+      assert.ok((await post('/leyyo/resources', body, 'wrong')) instanceof UnauthorizedError);
     }
   });
 
-  it('[1.2.5] a second textWebhookApi never replaces the auth of the first', async () => {
-    expect(testTool.codeOf(() => textWebhookApi({ auth: () => true }))).toBe(
+  test('[1.2.5] a second textWebhookApi never replaces the auth of the first', async () => {
+    assert.equal(
+      testTool.codeOf(() => textWebhookApi({ auth: () => true })),
       'leyyo.i18n.webhook.opened-twice',
     );
-    expect(await post('/leyyo/catalogs', { catalogs: {} }, 'wrong')).toBeInstanceOf(
-      UnauthorizedError,
+    assert.ok(
+      (await post('/leyyo/catalogs', { catalogs: {} }, 'wrong')) instanceof UnauthorizedError,
     );
   });
 });

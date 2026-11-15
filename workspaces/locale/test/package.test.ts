@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
 
 describe('[2.1] package', () => {
-  it('[2.1.1] loads', async () => {
-    await expect(import('@leyyo/i18n-locale')).resolves.toBeDefined();
+  test('[2.1.1] loads', async () => {
+    assert.notEqual(await import('@leyyo/i18n-locale'), undefined);
   });
 });

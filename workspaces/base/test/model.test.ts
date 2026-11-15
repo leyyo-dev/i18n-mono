@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { testTool } from '@leyyo/core/testing';
+import { describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
+import { testMatch, testTool } from '@leyyo/core/testing';
 import {
   InvalidTextError,
   textCheck,
@@ -20,15 +21,15 @@ const task: TextCatalog = {
 };
 
 describe('[2.1] checks', () => {
-  it('[2.1.1] a catalog of the model passes as it is', () => {
-    expect(textCheck.catalog(task)).toEqual(task);
-    expect(textCheck.bundle({ name: 'company.project.web', catalogs: ['a.b', 'a.b'] })).toEqual({
+  test('[2.1.1] a catalog of the model passes as it is', () => {
+    testMatch.same(textCheck.catalog(task), task);
+    testMatch.same(textCheck.bundle({ name: 'company.project.web', catalogs: ['a.b', 'a.b'] }), {
       name: 'company.project.web',
       catalogs: ['a.b'],
     });
   });
 
-  it('[2.1.2] a broken catalog names the path and the reason', () => {
+  test('[2.1.2] a broken catalog names the path and the reason', () => {
     const cases: [unknown, string][] = [
       [{ ...task, name: 'Task' }, 'name'],
       [{ ...task, type: 'page' }, 'type'],
@@ -40,27 +41,28 @@ describe('[2.1] checks', () => {
     ];
     for (const [value, path] of cases) {
       const error = testTool.errorOf(() => textCheck.catalog(value));
-      expect(error, path).toBeInstanceOf(InvalidTextError);
-      expect((error as InvalidTextError).params['path'], path).toBe(path);
+      assert.ok(error instanceof InvalidTextError, path);
+      assert.equal(error.params['path'], path, path);
     }
   });
 
-  it('[2.1.3] a resource has no type, no $ref and no variations', () => {
+  test('[2.1.3] a resource has no type, no $ref and no variations', () => {
     const resource = {
       entity: 'company.project.Product',
       key: '42|01',
       values: { name: { tr: 'Bmw' } },
     };
-    expect(textCheck.resource(resource)).toEqual(resource);
-    expect(() => textCheck.resource({ ...resource, type: 'enum' })).toThrow(InvalidTextError);
-    expect(() =>
-      textCheck.resource({ ...resource, values: { name: { $ref: 'a.b', key: 'c' } } }),
-    ).toThrow(InvalidTextError);
-    expect(() => textCheck.resource({ ...resource, variations: [] })).toThrow(InvalidTextError);
+    testMatch.same(textCheck.resource(resource), resource);
+    assert.throws(() => textCheck.resource({ ...resource, type: 'enum' }), InvalidTextError);
+    assert.throws(
+      () => textCheck.resource({ ...resource, values: { name: { $ref: 'a.b', key: 'c' } } }),
+      InvalidTextError,
+    );
+    assert.throws(() => textCheck.resource({ ...resource, variations: [] }), InvalidTextError);
   });
 
-  it('[2.1.4] the variations of a read leave out the reserved keys and keep every value', () => {
-    expect(
+  test('[2.1.4] the variations of a read leave out the reserved keys and keep every value', () => {
+    testMatch.same(
       textCheck.variations({
         language: 'tr',
         names: ['a'],
@@ -69,23 +71,25 @@ describe('[2.1] checks', () => {
         device: 'mobile',
         empty: '',
       }),
-    ).toEqual({ tenant: ['acme', 'other'], device: ['mobile'] });
+      { tenant: ['acme', 'other'], device: ['mobile'] },
+    );
   });
 
-  it('[2.1.5] a text may hold locales: regions, scripts and custom ones of @leyyo/i18n-locale', () => {
+  test('[2.1.5] a text may hold locales: regions, scripts and custom ones of @leyyo/i18n-locale', () => {
     const values = {
       code: { pt: 'Código', 'pt-BR': 'Cód.', 'zh-Hant': '代碼', 'pt-BR-x-legal': 'Código legal' },
     };
-    expect(textCheck.catalog({ ...task, values }).values).toEqual(values);
-    expect(() => textCheck.catalog({ ...task, values: { code: { 'pt-BR-': 'x' } } })).toThrow(
+    testMatch.same(textCheck.catalog({ ...task, values }).values, values);
+    assert.throws(
+      () => textCheck.catalog({ ...task, values: { code: { 'pt-BR-': 'x' } } }),
       InvalidTextError,
     );
   });
 
-  it('[2.1.6] a change is checked: names, languages and keys, never a key of the prototype', () => {
+  test('[2.1.6] a change is checked: names, languages and keys, never a key of the prototype', () => {
     const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
     const catalogs = { 'company.p.Task#properties': { code: { tr: 'Kod' } }, 'company.x': {} };
-    expect(textCheck.catalogsChange({ catalogs })).toEqual({ catalogs });
+    testMatch.same(textCheck.catalogsChange({ catalogs }), { catalogs });
     for (const bad of [
       null,
       {},
@@ -97,66 +101,73 @@ describe('[2.1] checks', () => {
       { catalogs: { 'company.p.X': { k: { tr: 7 } } } },
       { catalogs: { __proto__x: {} } },
     ]) {
-      expect(() => textCheck.catalogsChange(bad)).toThrow(InvalidTextError);
+      assert.throws(() => textCheck.catalogsChange(bad), InvalidTextError);
     }
     const values = { '3|01': { name: { tr: 'A' } }, '4|01': {} };
-    expect(textCheck.resourcesChange({ entity: 'company.p.Product', values })).toEqual({
+    testMatch.same(textCheck.resourcesChange({ entity: 'company.p.Product', values }), {
       entity: 'company.p.Product',
       values,
     });
-    expect(() => textCheck.resourcesChange({ entity: 'company.p.Product' })).toThrow(
+    assert.throws(
+      () => textCheck.resourcesChange({ entity: 'company.p.Product' }),
       InvalidTextError,
     );
-    expect(() =>
-      textCheck.resourcesChange({ entity: 'company.p.Product', values: { k: polluted } }),
-    ).toThrow(InvalidTextError);
-    expect(() => textCheck.resourcesChange({ values })).toThrow(InvalidTextError);
-    expect(textCheck.bundleChange({ bundle: 'company.p.web', catalogs: ['company.p.A'] })).toEqual({
+    assert.throws(
+      () => textCheck.resourcesChange({ entity: 'company.p.Product', values: { k: polluted } }),
+      InvalidTextError,
+    );
+    assert.throws(() => textCheck.resourcesChange({ values }), InvalidTextError);
+    testMatch.same(textCheck.bundleChange({ bundle: 'company.p.web', catalogs: ['company.p.A'] }), {
       bundle: 'company.p.web',
       catalogs: ['company.p.A'],
     });
-    expect(() => textCheck.bundleChange({ bundle: 'company.p.web' })).toThrow(InvalidTextError);
-    expect(() => textCheck.catalog({ ...task, values: { constructor: { tr: 'x' } } })).toThrow(
+    assert.throws(() => textCheck.bundleChange({ bundle: 'company.p.web' }), InvalidTextError);
+    assert.throws(
+      () => textCheck.catalog({ ...task, values: { constructor: { tr: 'x' } } }),
       InvalidTextError,
     );
-    expect(Object.prototype).not.toHaveProperty('k');
+    assert.ok(!('k' in Object.prototype));
   });
 });
 
 describe('[2.3] texts and topics', () => {
-  it('[2.3.1] plain texts take the language, its base, then the fallback', () => {
+  test('[2.3.1] plain texts take the language, its base, then the fallback', () => {
     const doc = { a: { tr: 'A-tr', en: 'A-en' }, b: { en: 'B-en' }, c: { de: 'C-de' } };
-    expect(textResolver.plain(doc, 'tr-TR', 'en')).toEqual({ a: 'A-tr', b: 'B-en' });
-    expect(textResolver.plain(doc, 'tr')).toEqual({ a: 'A-tr' });
+    testMatch.same(textResolver.plain(doc, 'tr-TR', 'en'), { a: 'A-tr', b: 'B-en' });
+    testMatch.same(textResolver.plain(doc, 'tr'), { a: 'A-tr' });
   });
 
-  it('[2.3.3] a text of a language is only its own, never a member of the prototype', () => {
+  test('[2.3.3] a text of a language is only its own, never a member of the prototype', () => {
     const doc = { a: { en: 'A-en' } };
-    expect(textResolver.plain(doc, 'toString')).toEqual({});
-    expect(textResolver.plain(doc, 'constructor', 'hasOwnProperty')).toEqual({});
+    testMatch.same(textResolver.plain(doc, 'toString'), {});
+    testMatch.same(textResolver.plain(doc, 'constructor', 'hasOwnProperty'), {});
   });
 
-  it('[2.3.4] an alias is only an own one; a name of the prototype gets the default', () => {
+  test('[2.3.4] an alias is only an own one; a name of the prototype gets the default', () => {
     const map = { publishable: ['tr', 'en'], default: 'en', aliases: { az: 'tr' } } as const;
-    expect(textLanguages.resolve('az', map)).toBe('tr');
-    expect(textLanguages.resolve('constructor', map)).toBe('en');
-    expect(textLanguages.resolve('__proto__', map)).toBe('en');
-    expect(textLanguages.resolve('toString', map)).toBe('en');
+    assert.equal(textLanguages.resolve('az', map), 'tr');
+    assert.equal(textLanguages.resolve('constructor', map), 'en');
+    assert.equal(textLanguages.resolve('__proto__', map), 'en');
+    assert.equal(textLanguages.resolve('toString', map), 'en');
   });
 
-  it('[2.3.2] topics are lowercase kebab-case segments of the name', () => {
-    expect(textTopics.catalog('company.project.Task#properties')).toBe(
+  test('[2.3.2] topics are lowercase kebab-case segments of the name', () => {
+    assert.equal(
+      textTopics.catalog('company.project.Task#properties'),
       'company.project.task.properties.i18n-catalog-changed',
     );
-    expect(textTopics.catalog('company.project.TaskStatus')).toBe(
+    assert.equal(
+      textTopics.catalog('company.project.TaskStatus'),
       'company.project.task-status.i18n-catalog-changed',
     );
-    expect(textTopics.resource('urn:company:Product')).toBe(
+    assert.equal(
+      textTopics.resource('urn:company:Product'),
       'urn.company.product.i18n-resources-changed',
     );
-    expect(textTopics.bundle('company.project.web-ui')).toBe(
+    assert.equal(
+      textTopics.bundle('company.project.web-ui'),
       'company.project.web-ui.i18n-bundle-changed',
     );
-    expect(textTopics.putResource).toBe('i18n.put-resource');
+    assert.equal(textTopics.putResource, 'i18n.put-resource');
   });
 });

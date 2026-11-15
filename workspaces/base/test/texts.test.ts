@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, test } from 'vitest';
+import { strict as assert } from 'node:assert';
 import {
   InvalidTextError,
   LanguageNotEditableError,
@@ -14,16 +15,16 @@ import en from '../src/assets/i18n/en.json' with { type: 'json' };
 const texts = en as Record<string, Record<string, string> | undefined>;
 
 describe('[3.1] en texts', () => {
-  it('[3.1.1] every literal value has a text', () => {
+  test('[3.1.1] every literal value has a text', () => {
     for (const value of TextCatalogTypeItems) {
-      expect(texts['leyyo.i18n.TextCatalogType']?.[value], value).toBeTypeOf('string');
+      assert.equal(typeof texts['leyyo.i18n.TextCatalogType']?.[value], 'string', value);
     }
     for (const value of TextSourceModeItems) {
-      expect(texts['leyyo.i18n.TextSourceMode']?.[value], value).toBeTypeOf('string');
+      assert.equal(typeof texts['leyyo.i18n.TextSourceMode']?.[value], 'string', value);
     }
   });
 
-  it('[3.1.2] every error class has a text', () => {
+  test('[3.1.2] every error class has a text', () => {
     for (const cls of [
       InvalidTextError,
       LanguageNotEditableError,
@@ -31,7 +32,7 @@ describe('[3.1] en texts', () => {
       UnknownLanguageError,
       TextFileVersionError,
     ]) {
-      expect(texts['leyyo.i18n.error']?.[cls.name], cls.name).toBeTypeOf('string');
+      assert.equal(typeof texts['leyyo.i18n.error']?.[cls.name], 'string', cls.name);
     }
   });
 });

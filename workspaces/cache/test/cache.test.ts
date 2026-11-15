@@ -1,4 +1,5 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, test } from 'vitest';
+import { testMatch } from '@leyyo/core/testing';
 import { config, envSource, testResets } from '@leyyo/core';
 import { CacheMemory } from '@leyyo/cache/testing';
 import type { TextDoc } from '@leyyo/i18n';
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 
 describe('[1.1] the shared cache', () => {
-  it('[1.1.1] another pod reads from the shared cache; a change clears it there too', async () => {
+  test('[1.1.1] another pod reads from the shared cache; a change clears it there too', async () => {
     config.load({ sources: [source] });
     const shared = CacheMemory.create('texts').configure({}).attach();
     await shared.connect();
@@ -38,20 +39,21 @@ describe('[1.1] the shared cache', () => {
     // A second pod: an empty local cache over the same shared one.
     textClient.$testReset();
     textClient.configure({ mode: 'server', reader: readerOf(calls), cache: textCacheOf(shared) });
-    expect(
+    testMatch.same(
       await textClient.catalogValues(['company.a', 'company.none'], { tenant: ['acme'] }),
-    ).toEqual({
-      'company.a': { a: { tr: 'company.a' } },
-    });
-    expect(calls).toEqual(['company.a,company.none']);
+      {
+        'company.a': { a: { tr: 'company.a' } },
+      },
+    );
+    testMatch.same(calls, ['company.a,company.none']);
     await textClient.applyCatalogs({ catalogs: { 'company.a': { a: { tr: 'new' } } } });
     textClient.$testReset();
     textClient.configure({ mode: 'server', reader: readerOf(calls), cache: textCacheOf(shared) });
-    expect(await textClient.catalogValues(['company.a'], {})).toEqual({
+    testMatch.same(await textClient.catalogValues(['company.a'], {}), {
       'company.a': { a: { tr: 'new' } },
     });
     await textClient.catalogValues(['company.a'], { tenant: ['acme'] });
-    expect(calls).toEqual(['company.a,company.none', 'company.a']);
+    testMatch.same(calls, ['company.a,company.none', 'company.a']);
     await shared.close();
   });
 });

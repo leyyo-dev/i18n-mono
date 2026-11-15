@@ -102,7 +102,7 @@ export interface Locales {
   /**
    * The locales a text of `locale` is looked for in, best first: the locale, its parent's chain
    * (a registered parent) or its shorter forms (`pt-BR-x-legal` → `pt-BR` → `pt`), then the
-   * default language of the application (`callLanguage.default`).
+   * default locale of the application (`callLanguage.defaultLocale`).
    */
   chain(locale: string): readonly string[];
   /**
@@ -242,7 +242,7 @@ class LocalesImpl implements Locales {
     this._isSealed = true;
     const found = this.find(locale);
     const own = found === undefined ? this._shorter(locale) : this._own(found);
-    return [...new Set([...own, ...this._own(callLanguage.default)])];
+    return [...new Set([...own, ...this._own(callLanguage.defaultLocale)])];
   }
 
   negotiate(header: string | undefined): LocaleMatch {
@@ -312,7 +312,7 @@ class LocalesImpl implements Locales {
 
   /** The default language of the application, or the first allowed locale when it is not one. */
   private _default(): string {
-    const fallback = callLanguage.default;
+    const fallback = callLanguage.defaultLocale;
     const allowed = this._allowed;
     return allowed === undefined || allowed.includes(fallback)
       ? fallback
