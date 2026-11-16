@@ -72,6 +72,7 @@ locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'zh-Hant', 'en-x-foo-bar'] })
 locales.attach(); // the language policy of leyyo/core and the fallback chain of texts
 
 locales.negotiate('zh-hant-tw, en;q=0.5'); // { locale: 'zh-Hant', language: 'zh' }
+locales.negotiate('de'); // undefined: nothing allowed matches; the caller keeps its default
 locales.chain('pt-BR-x-legal'); // ['pt-BR-x-legal', 'pt-BR', 'pt', 'en']
 locales.format('en-x-foo-bar'); // 'en', the locale Intl formats it with
 ```
@@ -82,8 +83,10 @@ locales.format('en-x-foo-bar'); // 'en', the locale Intl formats it with
 at startup. Every transport then takes them without knowing this package: the caller middleware
 (`@CallerLanguage()` of `@leyyo/caller-language`) negotiates `Accept-Language` with
 `languagePolicy.negotiate`, which answers the closest allowed locale (the tag, its shorter forms,
-then the same language), else the default language (`callLanguage.default`), and sets it with
-`callLanguage.set`. `languagePolicy.accept` (`locales.accept`) takes a standard tag canonical, a
+then the same language), and sets it with `callLanguage.set`. When the caller asks for nothing the
+service speaks, `negotiate` answers `undefined`, as the contract of leyyo/core says: the call sets
+no language, so it runs in the default one (`callLanguage.default`) and the transports write no
+`Content-Language` for its success answers. `languagePolicy.accept` (`locales.accept`) takes a standard tag canonical, a
 registered custom one, an alias as its target, cut to its closest allowed form.
 
 `callLanguage.value` is then the language (`zh`) and `callLanguage.locale` the locale
@@ -91,6 +94,34 @@ registered custom one, an alias as its target, cut to its closest allowed form.
 template helpers and `Content-Language` of the transports (leyyo/server-mono, graphql-mono,
 grpc-mono, websocket-mono) read `locale`. Without this package a call carries ISO 639-1
 languages only.
+
+## Accept-Language
+
+`negotiate` reads `Accept-Language` as RFC 9110 writes it and matches it with the lookup of
+RFC 4647:
+
+- Choices are taken by `q`, then by their order. `q=0` excludes a tag; an entry whose weight is no
+  `qvalue` (`q=2`, `q=abc`, `q=`, more than three decimals) is left out, as are `*` and malformed
+  tags (`x-foo`, a private-use part alone). The `q` parameter and the tags match in any case, and
+  `_` is taken as `-`.
+- Extensions are dropped (`en-US-u-ca-buddhist` → `en-US`): a calendar or a collation is no locale
+  of texts. The private-use part of a registered locale is kept (`en-u-nu-thai-x-foo-bar` →
+  `en-x-foo-bar`).
+- With `allowed`, each choice is looked up as the tag, then its shorter forms (`pt-BR-x-legal` →
+  `pt-BR` → `pt`), then an allowed locale of the same language. A locale written in another
+  script is never taken: `zh-TW` is `zh-Hant`, so `zh` and `zh-Hans` don't match it, and `sr`
+  (Cyrillic) doesn't match `sr-Latn`; the parent locales of CLDR never cross a script either. The
+  next choice of the caller is tried instead.
+- Nothing matches: `undefined`.
+
+## Breaking
+
+- Next release (after 2.0.1): `locales.negotiate` answers `LocaleMatch | undefined` and no longer falls back
+  to the default language (or to the first allowed locale when the default is not allowed). The
+  `negotiate` of the language policy follows the contract of leyyo/core: `undefined` when nothing
+  matches. A caller that needs a locale applies its default: `locales.negotiate(h)?.locale ??
+callLanguage.defaultLocale`. Entries with a malformed weight, extensions and matches across
+  scripts are no longer taken.
 
 ## Texts per locale
 

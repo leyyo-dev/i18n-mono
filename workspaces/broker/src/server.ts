@@ -85,8 +85,14 @@ export function serveTextPuts(
         if (!(e instanceof InvalidTextError)) {
           throw e;
         }
+        // The body may be anything a publisher sent (null, a list): never read it as a resource.
+        const data: unknown = message.data;
+        const entity =
+          typeof data === 'object' && data !== null && !Array.isArray(data)
+            ? (data as { readonly entity?: unknown }).entity
+            : undefined;
         log.warn('a sent text resource breaks the model; dropped', BaseError.cast(e), {
-          entity: message.data.entity,
+          entity: typeof entity === 'string' ? entity : undefined,
         });
       }
     },

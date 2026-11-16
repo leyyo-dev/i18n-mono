@@ -264,9 +264,20 @@ that installs and attaches the package gets locales (thin core, growing edges).
   no second matcher: `@leyyo/caller-language` asks the policy, and `@HttpLocale()` and
   `locales.apply` are gone.
 - Negotiation (`locales.negotiate`) takes the closest allowed locale to the caller's choices, by
-  their `q` and order: the tag, its shorter forms, then a locale of the same language; else the
-  default language (the first allowed one when the default is not allowed). Without `allowed`
-  the first choice is taken as it is; an unregistered custom tag of a caller is its standard part.
+  their `q` and order: the tag, its shorter forms (RFC 4647 lookup), then a locale of the same
+  language and script; else `undefined`, as the `negotiate` of the core's `LanguagePolicy` says
+  (fixed 2026-11-16: it fell back to the default language, so every answer got a
+  `Content-Language`). The caller (the caller middleware) keeps the default then: the call sets no
+  language. Without `allowed` the first choice is taken as it is; an unregistered custom tag of a
+  caller is its standard part. `q=0`, `*`, malformed tags and weights that are no `qvalue`
+  (RFC 9110) are left out, extensions are dropped (`-u-`, `-t-`), and a candidate of another
+  script (`zh`/`zh-Hans` for `zh-TW`) is never taken, like CLDR's parent locales.
+- `Content-Language` (one rule for every transport, 2026-11-16): it names the locale of the texts
+  an answer carries, `callLanguage.locale`, and is written only when there are such texts: an
+  error whose message the error texts wrote (the process has error texts and the error is public,
+  not a hidden 5xx) or a success answer of a call that has a language of its own
+  (`callLanguage.given`). leyyo/server-mono, graphql-mono, grpc-mono and websocket-mono write it
+  each in their own place; their docs say where.
 - The call holds both: `callLanguage.set(tag)` of leyyo/core (4.1.218; `setLocale` is gone) writes
   the accepted tag as the locale (`leyyo.core.Call.locale`) and its language (`zh` for
   `zh-Hant-TW`). Code that does not use the package keeps reading `callLanguage.value`, the

@@ -107,10 +107,17 @@ export interface Locales {
    */
   chain(locale: string): readonly string[];
   /**
-   * The locale an `Accept-Language` value gets: the closest allowed locale to the caller's first
-   * choices (the tag, its shorter forms, then the same language), else the default language.
+   * The locale an `Accept-Language` value gets: the closest allowed locale to the caller's
+   * choices, by `q` and then by order (the lookup of RFC 4647: the tag, its shorter forms; then a
+   * locale of the same language and script); `undefined` when the caller asks for nothing the
+   * service speaks, as the `negotiate` of the language policy of leyyo/core: the caller then
+   * applies its default (`callLanguage.default`). Tags are matched in any case; `q=0`, `*`,
+   * malformed tags and entries with a malformed weight are left out, and the extensions of a tag
+   * (`-u-ca-buddhist`, `-t-...`) are dropped: a calendar or a collation is no locale of texts.
+   * @see RFC 9110 (`Accept-Language`, `qvalue`)
+   * @see RFC 4647 (lookup)
    */
-  negotiate(header: string | undefined): LocaleMatch;
+  negotiate(header: string | undefined): LocaleMatch | undefined;
   /**
    * The locale `Intl` formats `locale` with: a registered parent's, else its standard part
    * (`pt-BR` for `pt-BR-x-legal`).
@@ -129,6 +136,8 @@ interface CustomLocale {
 /** A subtag of a private-use part, and of an alias. */
 const SUBTAG = /^[a-z0-9]{1,8}$/i;
 const PRIVATE_USE = '-x-';
+/** A `qvalue` of RFC 9110: `0` to `1`, at most three decimals. */
+const QVALUE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
 
 class LocalesImpl implements Locales {
   private _customs = new Map<string, CustomLocale>();
@@ -139,7 +148,7 @@ class LocalesImpl implements Locales {
   /** The language policy of leyyo/core the locales give once attached. */
   private readonly _policy: LanguagePolicy = {
     accept: (tag) => this.accept(tag),
-    negotiate: (header) => this.negotiate(header).locale,
+    negotiate: (header) => this.negotiate(header)?.locale,
     languageOf: (tag) => new Intl.Locale(tag).language,
   };
 
@@ -246,11 +255,13 @@ class LocalesImpl implements Locales {
     return [...new Set([...own, ...this._own(callLanguage.defaultLocale)])];
   }
 
-  negotiate(header: string | undefined): LocaleMatch {
+  negotiate(header: string | undefined): LocaleMatch | undefined {
     this._isSealed = true;
     const requested = header === undefined ? [] : this._requested(header);
-    const locale = this._closest(requested) ?? this._default();
-    return { locale, language: new Intl.Locale(locale).language };
+    const locale = this._closest(requested);
+    return locale === undefined
+      ? undefined
+      : { locale, language: new Intl.Locale(locale).language };
   }
 
   format(locale: string): string {
@@ -295,16 +306,27 @@ class LocalesImpl implements Locales {
     return out;
   }
 
-  /** The closest allowed locale to the requested ones, by their order. */
+  /**
+   * The closest allowed locale to the requested ones, by their order: the lookup of RFC 4647
+   * (the tag, then its shorter forms), then an allowed locale of the same language; a candidate
+   * written in another script than the caller's (`zh` and `zh-Hans` for `zh-TW`, which is
+   * `zh-Hant`) is never taken, as the parent locales of CLDR never cross a script.
+   * @see RFC 4647
+   */
   private _closest(requested: readonly string[]): string | undefined {
     const allowed = this._allowed;
     if (allowed === undefined) {
       return requested[0];
     }
     for (const tag of requested) {
+      const script = this._scriptOf(tag);
+      const isReadable = (t: string): boolean => {
+        const other = this._scriptOf(t);
+        return script === undefined || other === undefined || other === script;
+      };
       const near =
-        this._own(tag).find((t) => allowed.includes(t)) ??
-        allowed.find((a) => this._languageOf(a) === this._languageOf(tag));
+        this._own(tag).find((t) => allowed.includes(t) && isReadable(t)) ??
+        allowed.find((a) => this._languageOf(a) === this._languageOf(tag) && isReadable(a));
       if (near !== undefined) {
         return near;
       }
@@ -312,31 +334,59 @@ class LocalesImpl implements Locales {
     return undefined;
   }
 
-  /** The default language of the application, or the first allowed locale when it is not one. */
-  private _default(): string {
-    const fallback = callLanguage.defaultLocale;
-    const allowed = this._allowed;
-    return allowed === undefined || allowed.includes(fallback)
-      ? fallback
-      : (allowed[0] ?? fallback);
+  /** The likely script of a tag (`Hant` for `zh-TW`, `Hans` for `zh`); `undefined` when unknown. */
+  private _scriptOf(tag: string): string | undefined {
+    try {
+      return new Intl.Locale(this._standard(tag)).maximize().script;
+    } catch {
+      return undefined;
+    }
   }
 
   /**
    * The locales of an `Accept-Language` value, best first (by `q`, then by order), each as
-   * `find` gives it; malformed tags, `*` and `q=0` are left out.
+   * `find` gives it without its extensions; malformed tags, `*`, `q=0` and entries whose weight
+   * is not a `qvalue` (`q=2`, `q=abc`, `q=`) are left out. The `q` parameter is matched in any
+   * case.
+   * @see RFC 9110
    */
   private _requested(header: string): readonly string[] {
     const tags: { tag: string; q: number; order: number }[] = [];
     header.split(',').forEach((part, order) => {
       const [raw = '', ...params] = part.split(';').map((p) => p.trim());
-      const q = params.find((p) => p.startsWith('q='));
-      const weight = q === undefined ? 1 : Number(q.slice(2));
-      const tag = raw === '' || raw === '*' ? undefined : this.find(raw);
-      if (tag !== undefined && Number.isFinite(weight) && weight > 0) {
+      const q = params.find((p) => /^q=/i.test(p));
+      const weight = q === undefined ? 1 : this._weightOf(q.slice(2));
+      const tag =
+        raw === '' || raw === '*' ? undefined : this.find(this._withoutExtensions(raw) ?? raw);
+      if (tag !== undefined && weight !== undefined && weight > 0) {
         tags.push({ tag, q: weight, order });
       }
     });
     return [...new Set(tags.sort((a, b) => b.q - a.q || a.order - b.order).map((t) => t.tag))];
+  }
+
+  /**
+   * The weight of a `qvalue`: `0` to `1` with at most three decimals; `undefined` otherwise.
+   * @see RFC 9110
+   */
+  private _weightOf(value: string): number | undefined {
+    return QVALUE.test(value) ? Number(value) : undefined;
+  }
+
+  /**
+   * A tag, canonical, without its extensions (`en-US-u-ca-buddhist` → `en-US`), its private-use
+   * part kept (`en-u-nu-thai-x-foo-bar` → `en-x-foo-bar`); `undefined` when it is malformed (an
+   * alias such as `en-Foo-Bar` is then found by its own spelling).
+   * @see BCP 47
+   */
+  private _withoutExtensions(tag: string): string | undefined {
+    const canonical = this._parse(tag);
+    if (canonical === undefined) {
+      return undefined;
+    }
+    const at = canonical.indexOf(PRIVATE_USE);
+    const base = new Intl.Locale(at < 0 ? canonical : canonical.slice(0, at)).baseName;
+    return `${base}${at < 0 ? '' : canonical.slice(at)}`;
   }
 
   /**

@@ -1,10 +1,10 @@
 import { afterAll, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
 import { testMatch } from '@leyyo/core/testing';
-import { config, envSource, hub, testResets } from '@leyyo/core';
+import { config, envSource, hub, Logger, testResets } from '@leyyo/core';
 import { brokerHubTopics } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
-import type { TextDoc } from '@leyyo/i18n';
+import { InvalidTextError, textTopics, type TextDoc } from '@leyyo/i18n';
 import { textClient, textHub } from '@leyyo/i18n-client';
 import { textReaderOf } from '@leyyo/i18n-client/testing';
 import { brokerTextSender } from '@leyyo/i18n-broker';
@@ -112,5 +112,37 @@ describe('[1.1] changes over a broker', () => {
     testMatch.same(written, [{ entity: 'company.P', key: '1', values: { n: { tr: 'A' } } }]);
     await subscription.stop();
     await broker.close();
+  });
+
+  test('[1.1.3] a put whose body is not an object is dropped with a warning, never a failure of the handler', async () => {
+    const broker = BrokerMemory.create('raw-puts').configure({}).attach();
+    await broker.connect();
+    const lines: unknown[][] = [];
+    // `warn` is a getter that gives the method; typed as a plain property to spy on its getter.
+    const proto = Logger.prototype as unknown as { readonly warn: unknown };
+    const logged = vi.spyOn(proto, 'warn', 'get').mockReturnValue((...args: unknown[]) => {
+      lines.push(args);
+    });
+    try {
+      const subscription = await serveTextPuts(broker, {
+        putResource: () =>
+          Promise.reject(
+            new InvalidTextError({ kind: 'resource', name: '', path: '', reason: 'not an object' }),
+          ),
+      });
+      for (const data of [null, 'text', [1]]) {
+        await broker.publish(textTopics.putResource, { key: 'x', data });
+      }
+      await until(
+        () =>
+          lines.filter((l) => l[0] === 'a sent text resource breaks the model; dropped').length ===
+          3,
+      );
+      testMatch.like(lines[0]?.[2], { entity: undefined });
+      await subscription.stop();
+    } finally {
+      logged.mockRestore();
+      await broker.close();
+    }
   });
 });
