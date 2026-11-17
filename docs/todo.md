@@ -6,3 +6,8 @@
   Asked on 2026-11-13 while writing the helpers of leyyo/template-mono.
   - The catalogs, `texts.find` of `@leyyo/common-i18n` and the `t` helper of `@leyyo/template`
     (`TemplateHelpers`) take it together; the export format of the catalogs carries the forms.
+
+## From the notes (user, 2026-11-17)
+
+- [3][low] `void listening.then((l) => l?.stop())` in `client/src/text-hub.ts` near 303 has no
+  `.catch` (audit 3, 1.10).
