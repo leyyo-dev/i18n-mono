@@ -36,7 +36,7 @@ describe('[1.3] answers of the text server', () => {
       .attach();
     try {
       const reader = httpTextReader(new HttpClient({ baseUrl: 'http://texts' }));
-      for (const given of ['null', '"text"', '[1]']) {
+      for (const given of ['null', '"leyyo.core.PlainText"', '[1]']) {
         body = given;
         await assert.rejects(reader.catalogs(['a'], {}), HttpClientBodyError);
         await assert.rejects(reader.resources('order', ['k'], {}), HttpClientBodyError);

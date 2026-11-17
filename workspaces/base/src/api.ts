@@ -29,33 +29,33 @@ import type {
 
 /** Bundles or catalogs by name, in every language. */
 export class NamesQuery {
-  @Query() @Field('List<text>') names!: string[];
+  @Query() @Field('List<leyyo.core.PlainText>') names!: string[];
 }
 
 /** Bundles or catalogs by name, in a language. */
 export class LanguageNamesQuery extends NamesQuery {
-  @Path() @Field('text') language!: string;
+  @Path() @Field('leyyo.core.PlainText') language!: string;
 }
 
 /** Resources of an entity by key, in every language. */
 export class PickDocsInput {
-  @Path() @Field('text') entity!: string;
-  @Body() @Field('List<text>') keys!: string[];
+  @Path() @Field('leyyo.core.PlainText') entity!: string;
+  @Body() @Field('List<leyyo.core.PlainText>') keys!: string[];
 }
 
 /** Resources of an entity by key, in a language. */
 export class PickTextsInput extends PickDocsInput {
-  @Path() @Field('text') language!: string;
+  @Path() @Field('leyyo.core.PlainText') language!: string;
 }
 
 /** The resources of an entity in every language, a page at a time. */
 export class ResourceDocsQuery extends PageQuery {
-  @Path() @Field('text') entity!: string;
+  @Path() @Field('leyyo.core.PlainText') entity!: string;
 }
 
 /** The resources of an entity in a language, a page at a time. */
 export class ResourceTextsQuery extends ResourceDocsQuery {
-  @Path() @Field('text') language!: string;
+  @Path() @Field('leyyo.core.PlainText') language!: string;
 }
 
 /**
@@ -143,14 +143,14 @@ export class CatalogsChangeInput implements TextCatalogsChange {
 
 /** Resources of an entity that changed; the receiver checks them with `textCheck.resourcesChange`. */
 export class ResourcesChangeInput implements TextResourcesChange {
-  @Body() @Field('text') entity!: string;
+  @Body() @Field('leyyo.core.PlainText') entity!: string;
   @Body() @Field('unknown') values!: Record<string, TextDoc>;
 }
 
 /** A bundle that changed. */
 export class BundleChangeInput implements TextBundleChange {
-  @Body() @Field('text') bundle!: string;
-  @Body() @Field('List<text>') catalogs!: string[];
+  @Body() @Field('leyyo.core.PlainText') bundle!: string;
+  @Body() @Field('List<leyyo.core.PlainText>') catalogs!: string[];
 }
 
 /**
@@ -188,15 +188,15 @@ export class TextChangeApi {
 
 /** A bundle named in the path. */
 export class BundlePath {
-  @Path() @Field('text') name!: string;
+  @Path() @Field('leyyo.core.PlainText') name!: string;
 }
 
 /** Writes a bundle whole; its name is the one of the path. */
 export class PutBundleInput {
-  @Path() @Field('text') name!: string;
-  @Body() @Field('List<text>') catalogs!: string[];
+  @Path() @Field('leyyo.core.PlainText') name!: string;
+  @Body() @Field('List<leyyo.core.PlainText>') catalogs!: string[];
   /** Who wrote it, for the log. */
-  @Body() @Field('text | undefined') by?: string;
+  @Body() @Field('leyyo.core.PlainText | undefined') by?: string;
 }
 
 /** Keeps the bundles of a text server. */
@@ -242,16 +242,16 @@ export class TextBundleApi {
 
 /** A catalog named in the path. */
 export class CatalogPath {
-  @Path() @Field('text') name!: string;
+  @Path() @Field('leyyo.core.PlainText') name!: string;
 }
 
 /** Writes a catalog whole; its name is the one of the path. */
 export class PutCatalogInput {
-  @Path() @Field('text') name!: string;
-  @Body() @Field('text') type!: string;
+  @Path() @Field('leyyo.core.PlainText') name!: string;
+  @Body() @Field('leyyo.core.PlainText') type!: string;
   @Body() @Field('unknown') values!: unknown;
   /** Who wrote it, for the log. */
-  @Body() @Field('text | undefined') by?: string;
+  @Body() @Field('leyyo.core.PlainText | undefined') by?: string;
 }
 
 /** Keeps the catalogs of a text server. */
@@ -297,22 +297,22 @@ export class TextCatalogApi {
 
 /** The resources of an entity, a page at a time. */
 export class EntityResourcesQuery extends PageQuery {
-  @Path() @Field('text') entity!: string;
+  @Path() @Field('leyyo.core.PlainText') entity!: string;
 }
 
 /** A resource named in the path. */
 export class ResourcePath {
-  @Path() @Field('text') entity!: string;
-  @Path() @Field('text') key!: string;
+  @Path() @Field('leyyo.core.PlainText') entity!: string;
+  @Path() @Field('leyyo.core.PlainText') key!: string;
 }
 
 /** Writes a resource whole; its entity and key are the ones of the path. */
 export class PutResourceInput {
-  @Path() @Field('text') entity!: string;
-  @Path() @Field('text') key!: string;
+  @Path() @Field('leyyo.core.PlainText') entity!: string;
+  @Path() @Field('leyyo.core.PlainText') key!: string;
   @Body() @Field('unknown') values!: unknown;
   /** Who wrote it, for the log. */
-  @Body() @Field('text | undefined') by?: string;
+  @Body() @Field('leyyo.core.PlainText | undefined') by?: string;
 }
 
 /** Keeps the resources of a text server. */
