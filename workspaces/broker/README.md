@@ -66,3 +66,6 @@ await serveTextPuts('main', store);
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
 - A service needs these topics from the hub (`textHub` of `@leyyo/i18n-client`): every pod hears
   every change, a topic needed by several is one subscription of the hub's consumer.
+- `serveTextPuts` on an optional broker (`.optional()`) that is down does not fail the start: it
+  logs once and serves the puts once the broker is back. On a required broker it fails with
+  `BrokerUnavailableError`.

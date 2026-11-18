@@ -2,7 +2,7 @@ import { afterAll, describe, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
 import { testMatch } from '@leyyo/core/testing';
 import { config, envSource, hub, Logger, testResets } from '@leyyo/core';
-import { brokerHubTopics } from '@leyyo/broker';
+import { brokerHubTopics, BrokerUnavailableError } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
 import { InvalidTextError, textTopics, type TextDoc } from '@leyyo/i18n';
 import { textClient, textHub } from '@leyyo/i18n-client';
@@ -144,5 +144,40 @@ describe('[1.1] changes over a broker', () => {
       logged.mockRestore();
       await broker.close();
     }
+  });
+
+  test('[1.1.4] on an optional broker that is down at start the puts are served once it is back', async () => {
+    const broker = BrokerMemory.create('late-puts').configure({}).optional().attach();
+    const written: unknown[] = [];
+    // Down: it does not fail the start.
+    const subscription = await serveTextPuts('late-puts', {
+      putResource: (value) => {
+        written.push(value);
+        return Promise.resolve(value);
+      },
+    });
+    try {
+      await broker.connect();
+      // Sent until the waiting puts subscribed and took one.
+      await vi.waitFor(
+        async () => {
+          await brokerTextSender(broker).send({ entity: 'company.P', key: '2', values: {} });
+          assert.equal(written.length > 0, true);
+        },
+        { timeout: 5000, interval: 100 },
+      );
+      testMatch.like(written[0], { entity: 'company.P', key: '2' });
+    } finally {
+      await subscription.stop();
+      await broker.close();
+    }
+  });
+
+  test('[1.1.5] on a required broker that is down the puts fail with the unavailable error', async () => {
+    BrokerMemory.create('down-puts').configure({}).attach();
+    await assert.rejects(
+      serveTextPuts('down-puts', { putResource: (value) => Promise.resolve(value) }),
+      BrokerUnavailableError,
+    );
   });
 });
