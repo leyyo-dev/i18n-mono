@@ -22,8 +22,8 @@ describe('[1.2] headers', () => {
 describe('[1.3] answers of the text server', () => {
   test('[1.3.1] an answer that is no record of texts is an HttpClientBodyError, never a native error', async () => {
     const { provider } = await import('@leyyo/core');
-    const { HttpClient, HttpClientBodyError, MemoryHttpClientProvider } =
-      await import('@leyyo/http');
+    const { HttpClient, HttpClientBodyError } = await import('@leyyo/http');
+    const { MemoryHttpClientProvider } = await import('@leyyo/http/testing');
     const { httpTextReader } = await import('@leyyo/i18n-http');
     let body = 'null';
     MemoryHttpClientProvider.create()
