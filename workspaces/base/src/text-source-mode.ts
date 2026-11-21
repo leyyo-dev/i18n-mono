@@ -1,4 +1,4 @@
-// samet-define:literal
+// leyyo-define:literal
 const ITEMS = ['server', 'app'] as const;
 /**
  * Where a service takes its resources from: `server` reads them from the text server, `app` owns
