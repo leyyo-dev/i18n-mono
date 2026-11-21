@@ -12,6 +12,13 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+🟩 monorepo
+
+🟦 typescript
+
+🟥 x-monorepo
+
 # @leyyo/i18n-mono
 
 The text client of the Leyyo platform: the contract of a text server and how services read, cache and follow its texts

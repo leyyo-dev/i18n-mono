@@ -12,6 +12,13 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+🟩 leyyo
+
+🟦 typescript
+
+🟥 x-be-component
+🟥 x-mr-child
+
 # @leyyo/i18n
 
 The text server of the Leyyo platform: text catalogs and resources, their contract and the remote text source of services
