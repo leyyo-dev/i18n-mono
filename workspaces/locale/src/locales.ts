@@ -1,9 +1,10 @@
 import {
   callLanguage,
   DeveloperError,
-  languagePolicy,
-  testResets,
   type LanguagePolicy,
+  languagePolicy,
+  languageTags,
+  testResets,
 } from '@leyyo/core';
 import { texts } from '@leyyo/common-i18n';
 
@@ -136,8 +137,6 @@ interface CustomLocale {
 /** A subtag of a private-use part, and of an alias. */
 const SUBTAG = /^[a-z0-9]{1,8}$/i;
 const PRIVATE_USE = '-x-';
-/** A `qvalue` of RFC 9110: `0` to `1`, at most three decimals. */
-const QVALUE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
 
 class LocalesImpl implements Locales {
   private _customs = new Map<string, CustomLocale>();
@@ -351,26 +350,11 @@ class LocalesImpl implements Locales {
    * @see RFC 9110
    */
   private _requested(header: string): readonly string[] {
-    const tags: { tag: string; q: number; order: number }[] = [];
-    header.split(',').forEach((part, order) => {
-      const [raw = '', ...params] = part.split(';').map((p) => p.trim());
-      const q = params.find((p) => /^q=/i.test(p));
-      const weight = q === undefined ? 1 : this._weightOf(q.slice(2));
-      const tag =
-        raw === '' || raw === '*' ? undefined : this.find(this._withoutExtensions(raw) ?? raw);
-      if (tag !== undefined && weight !== undefined && weight > 0) {
-        tags.push({ tag, q: weight, order });
-      }
-    });
-    return [...new Set(tags.sort((a, b) => b.q - a.q || a.order - b.order).map((t) => t.tag))];
-  }
-
-  /**
-   * The weight of a `qvalue`: `0` to `1` with at most three decimals; `undefined` otherwise.
-   * @see RFC 9110
-   */
-  private _weightOf(value: string): number | undefined {
-    return QVALUE.test(value) ? Number(value) : undefined;
+    const tags = languageTags
+      .rangesOf(header)
+      .map((r) => this.find(this._withoutExtensions(r.tag) ?? r.tag))
+      .filter((t): t is string => t !== undefined);
+    return [...new Set(tags)];
   }
 
   /**
