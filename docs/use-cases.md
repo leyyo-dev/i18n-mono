@@ -195,7 +195,7 @@ texts.useRemote(textClient.source(['company.project.web'], { isLive: true }));
 **In NestJS.** Not part of `nestjs-i18n`; the team adds keys like `label.mobile` or a loader per
 tenant.
 
-**What Leyyo offers.** A read carries variations (`?tenant=acme&device=mobile`) that only the
+**What Leyyo offers.** A read carries variations (`?tenant=velo&device=mobile`) that only the
 application and the server know; the client sends them and keeps the answers apart per variation in
 its cache. A function at setup gives them from the running call:
 

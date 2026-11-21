@@ -281,10 +281,10 @@ describe('[1.8] texts per locale', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'leyyo-locale-'));
     packageAssets.useAppDir(join(root, 'assets'));
-    write('en', { 'acme.shop.Order': { title: 'Order', total: 'Total', note: 'Note' } });
-    write('pt', { 'acme.shop.Order': { title: 'Pedido', total: 'Total geral' } });
-    write('pt-BR', { 'acme.shop.Order': { title: 'Pedido (BR)' } });
-    write('pt-BR-x-legal', { 'acme.shop.Order': { title: 'Pedido jurídico' } });
+    write('en', { 'velo.shop.Order': { title: 'Order', total: 'Total', note: 'Note' } });
+    write('pt', { 'velo.shop.Order': { title: 'Pedido', total: 'Total geral' } });
+    write('pt-BR', { 'velo.shop.Order': { title: 'Pedido (BR)' } });
+    write('pt-BR-x-legal', { 'velo.shop.Order': { title: 'Pedido jurídico' } });
   });
 
   afterEach(() => {
@@ -296,19 +296,19 @@ describe('[1.8] texts per locale', () => {
     locales.register('pt-BR-x-legal');
     locales.attach();
     const find = (key: string, language: string): string | undefined =>
-      texts.find('acme.shop.Order', key, { language });
+      texts.find('velo.shop.Order', key, { language });
     assert.equal(find('title', 'pt-BR-x-legal'), 'Pedido jurídico');
     assert.equal(find('title', 'pt-BR'), 'Pedido (BR)');
     assert.equal(find('total', 'pt-BR-x-legal'), 'Total geral');
     assert.equal(find('note', 'pt-BR-x-legal'), 'Note');
-    testMatch.same(texts.entries('acme.shop.Order', { language: 'pt-BR-x-legal' }), {
+    testMatch.same(texts.entries('velo.shop.Order', { language: 'pt-BR-x-legal' }), {
       title: 'Pedido jurídico',
       total: 'Total geral',
       note: 'Note',
     });
     asl.$test({}, () => {
       callLanguage.set(languagePolicy.negotiate('pt-BR-x-legal;q=0.9') ?? 'en');
-      assert.equal(texts.find('acme.shop.Order', 'title'), 'Pedido jurídico');
+      assert.equal(texts.find('velo.shop.Order', 'title'), 'Pedido jurídico');
     });
   });
 
@@ -322,7 +322,7 @@ describe('[1.8] texts per locale', () => {
         language: 'pt-BR-x-legal',
       },
     );
-    write('zh-hant', { 'acme.shop.Order': { title: 'x' } });
+    write('zh-hant', { 'velo.shop.Order': { title: 'x' } });
     texts.load();
     locales.register('pt-BR-x-legal');
     const error = thrown(() => {
@@ -335,7 +335,7 @@ describe('[1.8] texts per locale', () => {
 
 const source = envSource({ env: {} });
 
-@ErrorDef({ message: 'Order {{orderId}} is locked', fqn: 'acme.shop.OrderLockedError' })
+@ErrorDef({ message: 'Order {{orderId}} is locked', fqn: 'velo.shop.OrderLockedError' })
 class OrderLockedError extends ConflictError {}
 
 @HttpApi('/orders')
@@ -353,7 +353,7 @@ class OrderApi {
 
 /** What a caller middleware (`@CallerLanguage()` of `@leyyo/caller-language`) does. */
 const language = defineEnricher({
-  fqn: 'acme.shop.TestLanguage',
+  fqn: 'velo.shop.TestLanguage',
   contexts: ['http'],
   callback: (ctx: HandlerContext) => {
     const header = ctx.find(HTTP_REQUEST)?.headers['accept-language'];
@@ -365,7 +365,7 @@ const language = defineEnricher({
 });
 const TestLanguage = language.factory(() => language.decorate());
 
-@Fqn('acme.shop.OrderController')
+@Fqn('velo.shop.OrderController')
 @Controller()
 @TestLanguage()
 class OrderController extends OrderApi {
@@ -373,7 +373,7 @@ class OrderController extends OrderApi {
     return Promise.resolve({
       language: callLanguage.value,
       locale: callLanguage.locale,
-      title: texts.find('acme.shop.error', 'OrderLockedError', { params: { orderId: 1 } }),
+      title: texts.find('velo.shop.error', 'OrderLockedError', { params: { orderId: 1 } }),
     });
   }
 
@@ -391,12 +391,12 @@ describe('[1.9] over HTTP', () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, 'en.json'),
-      JSON.stringify({ 'acme.shop.error': { OrderLockedError: 'Order {{orderId}} is locked' } }),
+      JSON.stringify({ 'velo.shop.error': { OrderLockedError: 'Order {{orderId}} is locked' } }),
     );
     writeFileSync(
       join(dir, 'en-x-foo-bar.json'),
       JSON.stringify({
-        'acme.shop.error': { OrderLockedError: 'Foo order {{orderId}} is locked' },
+        'velo.shop.error': { OrderLockedError: 'Foo order {{orderId}} is locked' },
       }),
     );
     packageAssets.useAppDir(join(root, 'assets'));

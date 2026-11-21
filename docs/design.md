@@ -60,7 +60,7 @@ a pipeline runs them once per release, never a service at start (2026-11-10).
 
 ## 3. Variations
 
-The variations of a read (`?tenant=acme&device=mobile&device=tablet`) belong to the application:
+The variations of a read (`?tenant=velo&device=mobile&device=tablet`) belong to the application:
 no package knows a dimension or has a default. A service gives them (a function at setup, or the
 variations of one read); the client only sends them in the query and keeps the answers apart per
 variations in its cache; the text server applies them. `lang`, `language`, `names`, `limit` and

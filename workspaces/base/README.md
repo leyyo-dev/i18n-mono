@@ -69,7 +69,7 @@ Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-1
 | `TextResourceApi` | `/leyyo/text-resources` | the same for the resources of an entity                    |
 
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
-`offset`: `GET /leyyo/texts/tr/bundles/company.project.web?tenant=acme&device=mobile`.
+`offset`: `GET /leyyo/texts/tr/bundles/company.project.web?tenant=velo&device=mobile`.
 
 ## Request headers
 
