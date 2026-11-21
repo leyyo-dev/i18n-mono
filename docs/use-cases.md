@@ -9,7 +9,7 @@ brings and why it is shaped this way.
 
 **Situation.** The labels, error texts and enum names of a service are translated by people who
 never open the repository. Fixing a typo in Turkish should not need a release of every service that
-shows it, and the names of 100,000 products are data, not files.
+shows it, and the names of 100,000 bikes are data, not files.
 
 **In NestJS.** `nestjs-i18n` is the common choice and it is good at files: JSON or YAML per
 language, a `watch` option that reloads them, and custom loaders. A text server, a client that
@@ -36,7 +36,7 @@ const labels = await textClient.catalogPlain(['company.project.Task#properties']
 - A translator's fix reaches the running services without a deploy.
 - Catalog names follow the code: an enum's FQN, `{project}#errors`, `{entity}#properties`, so a
   text is found from the class it belongs to.
-- Record texts (product names) are read by key, not loaded whole.
+- Record texts (bike names) are read by key, not loaded whole.
 - The client depends only on `@leyyo/core` and `@leyyo/i18n`; each channel is its own package.
 
 **Why it is shaped this way.** On 2026-11-10 the user took the text server itself out of leyyo:
@@ -45,8 +45,8 @@ catalog are refused by the checks, since how the server made a text is its own b
 
 ## Two source modes: `server` and `app` (2026-11-09)
 
-**Situation.** Some services only read texts. Others own records whose names are texts (a product
-service writes its product names) and must send them to the text server.
+**Situation.** Some services only read texts. Others own records whose names are texts (a bike
+service writes its bike names) and must send them to the text server.
 
 **In NestJS.** No such distinction; whoever writes texts calls some API by hand.
 
@@ -58,7 +58,7 @@ in `app` it reads catalogs and owns its resources, sending them with `httpTextSe
 import { brokerTextSender } from '@leyyo/i18n-broker';
 
 textClient.configure({ mode: 'app', reader: httpTextReader('texts'), sender: brokerTextSender() });
-await textClient.sendResource('company.shop.Product', 'p-42', {
+await textClient.sendResource('velo.catalog.Bike', 'p-42', {
   name: { en: 'Hinge', tr: 'Menteşe' },
 });
 ```
@@ -71,7 +71,7 @@ await textClient.sendResource('company.shop.Product', 'p-42', {
 
 ## Cache-aside with a negative cache and a shared cache (2026-11-15)
 
-**Situation.** Every request that shows a label would ask the text server, and a missing product
+**Situation.** Every request that shows a label would ask the text server, and a missing bike
 key would ask it again and again. Pods should share what one of them read, but a Redis outage must
 not fail a text the server can answer.
 
@@ -99,7 +99,7 @@ textClient.configure({
 - When Redis cannot be read or written, the keys count as misses and are logged at `warn`; the
   server still answers.
 - A failing server read caches nothing, so the next read tries again.
-- Product keys from requests cannot grow the local cache without bound.
+- Bike keys from requests cannot grow the local cache without bound.
 
 ## Live changes over a broker or webhooks (2026-11-10)
 

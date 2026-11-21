@@ -50,7 +50,7 @@ textClient.configure({
 
 await textClient.bundlePlain(['company.project.web-ui'], 'tr');
 await textClient.catalogValues(['company.project.TaskStatus']); // every language
-await textClient.resourcePlain('company.project.Product', ['3425678|03'], 'tr', {
+await textClient.resourcePlain('velo.catalog.Bike', ['3425678|03'], 'tr', {
   device: ['mobile'],
 });
 
