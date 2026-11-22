@@ -28,8 +28,8 @@ afterAll(async () => {
   await testResets.$testRun();
 });
 
-describe('[1.1] the shared cache', () => {
-  test('[1.1.1] another pod reads from the shared cache; a change clears it there too', async () => {
+describe('the shared cache', () => {
+  test('[i18n-t57] another pod reads from the shared cache; a change clears it there too', async () => {
     config.load({ sources: [source] });
     const shared = CacheMemory.create('texts').configure({}).attach();
     await shared.connect();

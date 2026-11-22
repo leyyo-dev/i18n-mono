@@ -1,11 +1,11 @@
-import { Field, Input } from '@leyyo/core';
-import type { HttpList } from '@leyyo/common-http';
+import { Field, Input, Output, type LanguageCode } from '@leyyo/core';
 import {
   Body,
   contract,
   Delete,
   Get,
   HttpApi,
+  HttpList,
   PageQuery,
   Path,
   Post,
@@ -25,7 +25,56 @@ import type {
   TextResourceDoc,
   TextResourcePlain,
   TextResourcesChange,
+  TextValue,
 } from './types.ts';
+import type { TextCatalogType } from './text-catalog-type.ts';
+
+/** Texts of one language by key (`TextPlain`), by name. */
+const PLAINS = 'Record<string, Record<string, string>>';
+
+/** Texts in every language by key (`TextDoc`), by name. */
+const DOCS = 'Record<string, Record<string, Record<string, string>>>';
+
+/** The answer of `languages` (`TextLanguageMap`). */
+class TextLanguageMapDto implements TextLanguageMap {
+  @Field('leyyo.core.LanguageCode[]') publishable!: LanguageCode[];
+  @Field('leyyo.core.LanguageCode') default!: LanguageCode;
+  @Field('Record<string, leyyo.core.LanguageCode>') aliases!: Partial<
+    Record<LanguageCode, LanguageCode>
+  >;
+}
+
+/** A resource in every language, in a list (`TextResourceDoc`). */
+class TextResourceDocDto implements TextResourceDoc {
+  @Field('string') key!: string;
+  @Field('Record<string, Record<string, string>>') values!: TextDoc;
+}
+
+/** A resource in a language, in a list (`TextResourcePlain`). */
+class TextResourcePlainDto implements TextResourcePlain {
+  @Field('string') key!: string;
+  @Field('Record<string, string>') texts!: TextPlain;
+}
+
+/** A bundle as the text server keeps it (`TextBundle`). */
+class TextBundleDto implements TextBundle {
+  @Field('string') name!: string;
+  @Field('string[]') catalogs!: string[];
+}
+
+/** A catalog as the text server keeps it (`TextCatalog`). */
+class TextCatalogDto implements TextCatalog {
+  @Field('string') name!: string;
+  @Field('leyyo.i18n.TextCatalogType') type!: TextCatalogType;
+  @Field('Record<string, Record<string, string>>') values!: Record<string, TextValue>;
+}
+
+/** A resource as the text server keeps it (`TextResource`). */
+class TextResourceDto implements TextResource {
+  @Field('string') entity!: string;
+  @Field('string') key!: string;
+  @Field('Record<string, Record<string, string>>') values!: Record<string, TextValue>;
+}
 
 /** Bundles or catalogs by name, in every language. */
 export class NamesQuery {
@@ -72,6 +121,7 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
 @HttpApi('/leyyo/texts')
 export class TextReadApi {
   /** The published languages, the default and the aliases, to resolve a language as the server does. */
+  @Output(TextLanguageMapDto)
   @Get('/languages')
   languages(): Promise<TextLanguageMap> {
     return contract();
@@ -79,6 +129,7 @@ export class TextReadApi {
 
   /** The catalogs of the bundles, flattened: a catalog in two of them comes once. */
   @Get('/bundles')
+  @Output(DOCS)
   @Input(NamesQuery)
   bundleDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
     return contract(input);
@@ -86,6 +137,7 @@ export class TextReadApi {
 
   /** The catalogs of the bundles in a language. */
   @Get('/:language/bundles')
+  @Output(PLAINS)
   @Input(LanguageNamesQuery)
   bundleTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
     return contract(input);
@@ -93,6 +145,7 @@ export class TextReadApi {
 
   /** The catalogs by name. */
   @Get('/catalogs')
+  @Output(DOCS)
   @Input(NamesQuery)
   catalogDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
     return contract(input);
@@ -100,6 +153,7 @@ export class TextReadApi {
 
   /** The catalogs by name in a language. */
   @Get('/:language/catalogs')
+  @Output(PLAINS)
   @Input(LanguageNamesQuery)
   catalogTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
     return contract(input);
@@ -108,6 +162,7 @@ export class TextReadApi {
   /** The resources of an entity by key. */
   @Post('/resources/:entity/pick')
   @Input(PickDocsInput)
+  @Output(DOCS)
   @Status(200)
   pickDocs(input: PickDocsInput): Promise<Readonly<Record<string, TextDoc>>> {
     return contract(input);
@@ -116,6 +171,7 @@ export class TextReadApi {
   /** The resources of an entity by key in a language. */
   @Post('/:language/resources/:entity/pick')
   @Input(PickTextsInput)
+  @Output(PLAINS)
   @Status(200)
   pickTexts(input: PickTextsInput): Promise<Readonly<Record<string, TextPlain>>> {
     return contract(input);
@@ -123,6 +179,7 @@ export class TextReadApi {
 
   /** A page of the resources of an entity. */
   @Get('/resources/:entity')
+  @Output(HttpList.type(TextResourceDocDto))
   @Input(ResourceDocsQuery)
   resourceDocs(input: ResourceDocsQuery): Promise<HttpList<TextResourceDoc>> {
     return contract(input);
@@ -130,6 +187,7 @@ export class TextReadApi {
 
   /** A page of the resources of an entity in a language. */
   @Get('/:language/resources/:entity')
+  @Output(HttpList.type(TextResourcePlainDto))
   @Input(ResourceTextsQuery)
   resourceTexts(input: ResourceTextsQuery): Promise<HttpList<TextResourcePlain>> {
     return contract(input);
@@ -164,6 +222,7 @@ export class TextChangeApi {
   /** Catalogs changed; a removed one is `{}`. */
   @Post('/catalogs')
   @Input(CatalogsChangeInput)
+  @Output('undefined')
   @Status(204)
   catalogs(input: CatalogsChangeInput): Promise<void> {
     return contract(input);
@@ -172,6 +231,7 @@ export class TextChangeApi {
   /** Resources of an entity changed (the `server` mode only); a removed one is `{}`. */
   @Post('/resources')
   @Input(ResourcesChangeInput)
+  @Output('undefined')
   @Status(204)
   resources(input: ResourcesChangeInput): Promise<void> {
     return contract(input);
@@ -180,6 +240,7 @@ export class TextChangeApi {
   /** A bundle changed: its catalogs now. */
   @Post('/bundles')
   @Input(BundleChangeInput)
+  @Output('undefined')
   @Status(204)
   bundles(input: BundleChangeInput): Promise<void> {
     return contract(input);
@@ -207,6 +268,7 @@ export class TextBundleApi {
    */
   @Get()
   @Input(PageQuery)
+  @Output(HttpList.type(TextBundleDto))
   list(input: PageQuery): Promise<HttpList<TextBundle>> {
     return contract(input);
   }
@@ -216,6 +278,7 @@ export class TextBundleApi {
    */
   @Get('/:name')
   @Input(BundlePath)
+  @Output(TextBundleDto)
   get(input: BundlePath): Promise<TextBundle> {
     return contract(input);
   }
@@ -225,6 +288,7 @@ export class TextBundleApi {
    */
   @Put('/:name')
   @Input(PutBundleInput)
+  @Output(TextBundleDto)
   put(input: PutBundleInput): Promise<TextBundle> {
     return contract(input);
   }
@@ -235,6 +299,7 @@ export class TextBundleApi {
   @Delete('/:name')
   @Input(BundlePath)
   @Status(204)
+  @Output('undefined')
   remove(input: BundlePath): Promise<void> {
     return contract(input);
   }
@@ -262,6 +327,7 @@ export class TextCatalogApi {
    */
   @Get()
   @Input(PageQuery)
+  @Output(HttpList.type(TextCatalogDto))
   list(input: PageQuery): Promise<HttpList<TextCatalog>> {
     return contract(input);
   }
@@ -271,6 +337,7 @@ export class TextCatalogApi {
    */
   @Get('/:name')
   @Input(CatalogPath)
+  @Output(TextCatalogDto)
   get(input: CatalogPath): Promise<TextCatalog> {
     return contract(input);
   }
@@ -280,6 +347,7 @@ export class TextCatalogApi {
    */
   @Put('/:name')
   @Input(PutCatalogInput)
+  @Output(TextCatalogDto)
   put(input: PutCatalogInput): Promise<TextCatalog> {
     return contract(input);
   }
@@ -290,6 +358,7 @@ export class TextCatalogApi {
   @Delete('/:name')
   @Input(CatalogPath)
   @Status(204)
+  @Output('undefined')
   remove(input: CatalogPath): Promise<void> {
     return contract(input);
   }
@@ -323,6 +392,7 @@ export class TextResourceApi {
    */
   @Get('/:entity')
   @Input(EntityResourcesQuery)
+  @Output(HttpList.type(TextResourceDto))
   list(input: EntityResourcesQuery): Promise<HttpList<TextResource>> {
     return contract(input);
   }
@@ -332,6 +402,7 @@ export class TextResourceApi {
    */
   @Get('/:entity/:key')
   @Input(ResourcePath)
+  @Output(TextResourceDto)
   get(input: ResourcePath): Promise<TextResource> {
     return contract(input);
   }
@@ -341,6 +412,7 @@ export class TextResourceApi {
    */
   @Put('/:entity/:key')
   @Input(PutResourceInput)
+  @Output(TextResourceDto)
   put(input: PutResourceInput): Promise<TextResource> {
     return contract(input);
   }
@@ -351,6 +423,7 @@ export class TextResourceApi {
   @Delete('/:entity/:key')
   @Input(ResourcePath)
   @Status(204)
+  @Output('undefined')
   remove(input: ResourcePath): Promise<void> {
     return contract(input);
   }

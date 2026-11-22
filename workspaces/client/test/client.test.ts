@@ -101,8 +101,8 @@ afterEach(() => {
   textClient.$testReset();
 });
 
-describe('[1.1] reads', () => {
-  test('[1.1.1] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
+describe('reads', () => {
+  test('[i18n-t58] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const first = await textClient.bundleValues(['company.p.web', 'company.none']);
@@ -123,7 +123,7 @@ describe('[1.1] reads', () => {
     ]);
   });
 
-  test('[1.1.2] variations are part of the key; plain reads are kept apart by language', async () => {
+  test('[i18n-t59] variations are part of the key; plain reads are kept apart by language', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader, variations: () => ({ tenant: ['acme'] }) });
     const acme = await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
@@ -134,7 +134,7 @@ describe('[1.1] reads', () => {
     assert.equal(reader.calls.filter((c) => c !== 'languages').length, 2);
   });
 
-  test('[1.1.3] concurrent reads of one key go to the server once', async () => {
+  test('[i18n-t60] concurrent reads of one key go to the server once', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     await Promise.all([
@@ -150,8 +150,8 @@ describe('[1.1] reads', () => {
   });
 });
 
-describe('[1.2] changes', () => {
-  test('[1.2.1] a change is kept as the read without variations and clears the others', async () => {
+describe('changes', () => {
+  test('[i18n-t61] a change is kept as the read without variations and clears the others', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const names: string[][] = [];
@@ -178,7 +178,7 @@ describe('[1.2] changes', () => {
     ]);
   });
 
-  test('[1.2.2] a source gives the bundles by language for common-i18n', async () => {
+  test('[i18n-t62] a source gives the bundles by language for common-i18n', async () => {
     textClient.configure({ mode: 'server', reader: new FakeReader() });
     testMatch.same(await textClient.source(['company.p.web']).load(), {
       tr: {
@@ -193,7 +193,7 @@ describe('[1.2] changes', () => {
       },
     });
   });
-  test('[1.2.3] a source keeps the names of the server as keys, never reaching the prototype', async () => {
+  test('[i18n-t63] a source keeps the names of the server as keys, never reaching the prototype', async () => {
     const reader = new FakeReader();
     reader.catalogsOf['company.p.web'] = {
       'company.p.Polluted': JSON.parse('{"k":{"__proto__":"x"}}') as TextDoc,
@@ -208,7 +208,7 @@ describe('[1.2] changes', () => {
     }
   });
 
-  test('[1.2.4] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
+  test('[i18n-t64] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const bad: unknown[] = [{ catalogs: { 'company.p.Task#properties': null } }, {}];
@@ -246,8 +246,8 @@ describe('[1.2] changes', () => {
   });
 });
 
-describe('[1.3] modes and setup', () => {
-  test('[1.3.1] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
+describe('modes and setup', () => {
+  test('[i18n-t65] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
     const keyOf = (e: unknown): string => (e as DeveloperError).message;
     await assert.rejects(textClient.catalogValues(['a.b']), DeveloperError);
     textClient.configure({ mode: 'app', reader: new FakeReader() });
@@ -281,8 +281,8 @@ describe('[1.3] modes and setup', () => {
   });
 });
 
-describe('[1.4] languages', () => {
-  test('[1.4.1] a plain read takes the language as the server does; aliases share the cache', async () => {
+describe('languages', () => {
+  test('[i18n-t66] a plain read takes the language as the server does; aliases share the cache', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const tr = await textClient.catalogPlain(['company.p.TaskStatus'], 'tr', {});
@@ -295,8 +295,8 @@ describe('[1.4] languages', () => {
   });
 });
 
-describe('[1.5] the texts of common-i18n', () => {
-  test('[1.5.1] catalogs become txt roots; a live source loads the changed error texts again', async () => {
+describe('the texts of common-i18n', () => {
+  test('[i18n-t67] catalogs become txt roots; a live source loads the changed error texts again', async () => {
     @ErrorDef({ fqn: 'company.p.OrderLockedError', message: 'order locked' })
     class OrderLockedError extends UnprocessableContentError {}
     textClient.configure({ mode: 'server', reader: new FakeReader() });
@@ -320,7 +320,7 @@ describe('[1.5] the texts of common-i18n', () => {
     await textClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
   });
 
-  test('[1.5.2] a source that is not live is loaded only on demand', async () => {
+  test('[i18n-t68] a source that is not live is loaded only on demand', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
     const source = textClient.source(['company.p.web']);
@@ -333,8 +333,8 @@ describe('[1.5] the texts of common-i18n', () => {
   });
 });
 
-describe('[1.6] through the hub', () => {
-  test('[1.6.1] a live source needs its catalogs from the hub and loads the texts again on a change', async () => {
+describe('through the hub', () => {
+  test('[i18n-t69] a live source needs its catalogs from the hub and loads the texts again on a change', async () => {
     @ErrorDef({ fqn: 'company.q.OrderLockedError', message: 'order locked' })
     class OrderLockedError extends UnprocessableContentError {}
     let deliver:
@@ -375,8 +375,8 @@ describe('[1.6] through the hub', () => {
   });
 });
 
-describe('[1.7] malformed messages', () => {
-  test('[1.7.1] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
+describe('malformed messages', () => {
+  test('[i18n-t70] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
     let deliver:
       ((topic: string, key: string | undefined, data: unknown) => Promise<void>) | undefined;
     const topics: HubTopics = {
@@ -421,7 +421,7 @@ describe('[1.7] malformed messages', () => {
   });
 });
 
-describe('[1.8] the text cache', () => {
+describe('the text cache', () => {
   /** A shared cache in memory that can fail its writes, or its reads. */
   class FakeShared implements TextSharedCache {
     readonly values = new Map<string, string>();
@@ -474,7 +474,7 @@ describe('[1.8] the text cache', () => {
     return unhandled;
   };
 
-  test('[1.8.1] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
+  test('[i18n-t71] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
     const textCache = new TextCache(undefined);
     let failSlow: (e: unknown) => void = () => undefined;
     const unhandled = await unhandledOf(async () => {
@@ -501,7 +501,7 @@ describe('[1.8] the text cache', () => {
     testMatch.same(unhandled, []);
   });
 
-  test('[1.8.2] overlapping reads whose shared cache fails its writes get their texts and leave no rejection unhandled', async () => {
+  test('[i18n-t72] overlapping reads whose shared cache fails its writes get their texts and leave no rejection unhandled', async () => {
     const shared = new FakeShared();
     shared.shouldFail = true;
     const textCache = new TextCache(shared);
@@ -527,7 +527,7 @@ describe('[1.8] the text cache', () => {
     assert.equal(shared.values.size, 0);
   });
 
-  test('[1.8.3] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
+  test('[i18n-t73] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
     const shared = new FakeShared();
     shared.values.set('i18n:a', '{not json');
     shared.values.set('i18n:b', '42');
@@ -549,7 +549,7 @@ describe('[1.8] the text cache', () => {
     assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
   });
 
-  test('[1.8.4] a shared cache that cannot be read is skipped with a warning; a failing server caches nothing', async () => {
+  test('[i18n-t74] a shared cache that cannot be read is skipped with a warning; a failing server caches nothing', async () => {
     const shared = new FakeShared();
     shared.values.set('i18n:a', JSON.stringify({ v: 'stale' }));
     shared.shouldFailReads = true;
@@ -580,7 +580,7 @@ describe('[1.8] the text cache', () => {
   });
 });
 
-describe('[1.9] the bound of the local cache', () => {
+describe('the bound of the local cache', () => {
   const keyIn = (key: string, subject: string): CacheKey => ({ key, subject });
   const found = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> =>
     Promise.resolve(
@@ -589,7 +589,7 @@ describe('[1.9] the bound of the local cache', () => {
       ),
     );
 
-  test('[1.9.1] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
+  test('[i18n-t75] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
     const textCache = new TextCache(undefined, 3);
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     onTestFinished(() => {
@@ -607,7 +607,7 @@ describe('[1.9] the bound of the local cache', () => {
     assert.equal(lines.split('the local text cache is full').length, 2);
   });
 
-  test('[1.9.2] a read keeps an entry recent; the evicted one is read from the server again', async () => {
+  test('[i18n-t76] a read keeps an entry recent; the evicted one is read from the server again', async () => {
     const textCache = new TextCache(undefined, 2);
     const fetched: string[] = [];
     const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
@@ -625,7 +625,7 @@ describe('[1.9] the bound of the local cache', () => {
     assert.equal(textCache.size, 2);
   });
 
-  test('[1.9.3] an expired entry is deleted when it is found, with its subject', async () => {
+  test('[i18n-t77] an expired entry is deleted when it is found, with its subject', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => {
       vi.useRealTimers();
@@ -641,7 +641,7 @@ describe('[1.9] the bound of the local cache', () => {
     assert.equal(textCache.subjectCount, 1);
   });
 
-  test('[1.9.4] the limit is set with configure; a wrong one is a developer error', () => {
+  test('[i18n-t78] the limit is set with configure; a wrong one is a developer error', () => {
     const reader = new FakeReader();
     assert.throws(() => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 0 });
@@ -651,7 +651,7 @@ describe('[1.9] the bound of the local cache', () => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
     });
   });
-  test('[1.9.5] I18N_CLIENT_* set the limit and the times; a wrong value fails the load', async () => {
+  test('[i18n-t79] I18N_CLIENT_* set the limit and the times; a wrong value fails the load', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => {
       vi.useRealTimers();

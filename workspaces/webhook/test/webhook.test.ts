@@ -166,8 +166,8 @@ afterAll(async () => {
   await testResets.$testRun();
 });
 
-describe('[1.1] over HTTP', () => {
-  test('[1.1.1] the reader sends the variations; the webhook keeps the client current', async () => {
+describe('over HTTP', () => {
+  test('[i18n-t123] the reader sends the variations; the webhook keeps the client current', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     testMatch.same(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] }), {
       'company.p.Task#properties': { code: 'İş no' },
@@ -193,7 +193,7 @@ describe('[1.1] over HTTP', () => {
     });
   });
 
-  test('[1.1.2] a service in the app mode sends its resources; the server mode reads them', async () => {
+  test('[i18n-t124] a service in the app mode sends its resources; the server mode reads them', async () => {
     textClient.configure({
       mode: 'app',
       reader: httpTextReader('texts'),
@@ -210,7 +210,7 @@ describe('[1.1] over HTTP', () => {
   });
 });
 
-describe('[1.2] security of the webhook', () => {
+describe('security of the webhook', () => {
   const post = (path: string, body: unknown, key?: string): Promise<unknown> =>
     testTool.rejectionOf(
       httpClients
@@ -218,7 +218,7 @@ describe('[1.2] security of the webhook', () => {
         .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } }),
     );
 
-  test('[1.2.1] the webhook does not open without auth, nor with an empty key', () => {
+  test('[i18n-t125] the webhook does not open without auth, nor with an empty key', () => {
     assert.throws(
       () => textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
       DeveloperError,
@@ -227,7 +227,7 @@ describe('[1.2] security of the webhook', () => {
     assert.throws(() => textWebhookAuth.apiKey(''), DeveloperError);
   });
 
-  test('[1.2.2] a call without the key or with another one is refused with 401', async () => {
+  test('[i18n-t126] a call without the key or with another one is refused with 401', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     const count = heard.length;
     const body = { catalogs: { 'company.p.Task#properties': { code: { en: 'Hacked' } } } };
@@ -243,7 +243,7 @@ describe('[1.2] security of the webhook', () => {
     });
   });
 
-  test('[1.2.3] a malformed change is refused with 422 and never reaches the prototype', async () => {
+  test('[i18n-t127] a malformed change is refused with 422 and never reaches the prototype', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     const count = heard.length;
     const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
@@ -266,14 +266,14 @@ describe('[1.2] security of the webhook', () => {
     assert.equal(heard.length, count);
     assert.equal(({} as Record<string, unknown>)['company.p.Polluted'], undefined);
   });
-  test('[1.2.4] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
+  test('[i18n-t128] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
     for (const body of [{ catalogs: null }, { catalogs: 'x'.repeat(10_000) }, null]) {
       assert.ok((await post('/leyyo/catalogs', body)) instanceof UnauthorizedError);
       assert.ok((await post('/leyyo/resources', body, 'wrong')) instanceof UnauthorizedError);
     }
   });
 
-  test('[1.2.5] a second textWebhookApi never replaces the auth of the first', async () => {
+  test('[i18n-t129] a second textWebhookApi never replaces the auth of the first', async () => {
     assert.equal(
       testTool.codeOf(() => textWebhookApi({ auth: () => true })),
       'leyyo.i18n.webhook.opened-twice',

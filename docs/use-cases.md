@@ -43,6 +43,8 @@ const labels = await textClient.catalogPlain(['company.project.Task#properties']
 leyyo knows the texts only as the server produced them. `inherits`, `$ref` and `variations` of a
 catalog are refused by the checks, since how the server made a text is its own business.
 
+**i18n-u19**
+
 ## Two source modes: `server` and `app` (2026-11-09)
 
 **Situation.** Some services only read texts. Others own records whose names are texts (a bike
@@ -68,6 +70,8 @@ await textClient.sendResource('velo.catalog.Bike', 'p-42', {
 - One owner per kind of text; a read of resources in `app` mode, or a send in `server` mode, is a
   developer error, caught at once.
 - The sending service chooses HTTP or a broker for its writes.
+
+**i18n-u20**
 
 ## Cache-aside with a negative cache and a shared cache (2026-11-15)
 
@@ -101,6 +105,8 @@ textClient.configure({
 - A failing server read caches nothing, so the next read tries again.
 - Bike keys from requests cannot grow the local cache without bound.
 
+**i18n-u21**
+
 ## Live changes over a broker or webhooks (2026-11-10)
 
 **Situation.** A text changed on the server; every pod of every service that shows it should drop
@@ -133,6 +139,8 @@ await textHub.listenCatalogs(['company.project#errors'], (catalogs) => audit(cat
 - The server side is in the same packages: `brokerTextNotifier` of `@leyyo/i18n-broker/server` and
   `webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`.
 
+**i18n-u22**
+
 ## A webhook that fails closed (2026-11-14)
 
 **Situation.** A service without a broker takes changes by webhook. Anyone who finds the route could
@@ -162,6 +170,8 @@ until it expires, unless the service relays the change on the text topics (`brok
 the handlers of the webhook) or the server publishes on a broker in the first place; the docs say
 so instead of pretending the webhook clears the cluster.
 
+**i18n-u23**
+
 ## Server texts in the error texts and `texts.find` (2026-11-09)
 
 **Situation.** The error texts and labels a package ships in its `assets/i18n` files are a default;
@@ -188,6 +198,8 @@ texts.useRemote(textClient.source(['company.project.web'], { isLive: true }));
 - New error texts and labels show without a restart.
 - The texts of `source(...)` are built in objects without a prototype.
 
+**i18n-u24**
+
 ## Variations of the application (2026-11-09)
 
 **Situation.** A tenant wants its own wording, or the mobile app needs shorter labels.
@@ -212,6 +224,8 @@ textClient.configure({
 - No package knows a dimension or has a default; the company defines them.
 - A change from the server clears every variation of its catalog.
 
+**i18n-u25**
+
 ## Languages: editable, publishable, default, aliases (2026-11-09)
 
 **Situation.** Translators already work on Arabic, but it is not ready to show; Azerbaijani users
@@ -231,6 +245,8 @@ in an unknown or non-editable language is refused (`UnknownLanguageError`,
 - A language taken out of `publishable` keeps its texts; reads just stop giving them.
 - The client resolves the language with `GET /leyyo/texts/languages` before a plain read, so `az`
   and `tr` share their cache.
+
+**i18n-u26**
 
 ## Locales: BCP 47, custom `-x-` locales and the fallback chain (2026-11-14)
 
@@ -264,6 +280,8 @@ locales.attach();
   after the first call is refused too.
 - Applications that don't install the package stay on plain languages: a thin core.
 
+**i18n-u27**
+
 ## `Content-Language` on every transport (2026-11-16)
 
 **Situation.** A client needs to know in which locale an answer's texts are, over HTTP, GraphQL,
@@ -280,6 +298,8 @@ websocket-mono each write it in their place.
 
 - The same header with the same meaning on every transport.
 - No `Content-Language` on answers that hold no texts, so caches don't split for nothing.
+
+**i18n-u28**
 
 ## Catalog files and `leyyo texts export` / `send` (2026-11-12)
 
@@ -309,6 +329,8 @@ leyyo texts send texts --url https://texts.example.com
 **Why it is shaped this way.** A developer or a pipeline runs them once per release, never a
 service at start: sending texts is a release step, not something every pod does on boot.
 
+**i18n-u29**
+
 ## Plural texts (planned, todo [2])
 
 **Situation.** "1 order" / "3 orders": Turkish needs one form, English two, Arabic six.
@@ -323,3 +345,5 @@ it together. It is not built yet.
 **What it brings.**
 
 - Plural forms on the text server, the error texts and the templates alike, once it exists.
+
+**i18n-u30**

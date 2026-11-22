@@ -36,8 +36,8 @@ afterAll(async () => {
   await testResets.$testRun();
 });
 
-describe('[1.1] changes over a broker', () => {
-  test('[1.1.1] a catalog heard alone and through a bundle is applied once and given to each', async () => {
+describe('changes over a broker', () => {
+  test('[i18n-t52] a catalog heard alone and through a bundle is applied once and given to each', async () => {
     config.load({ sources: [source] });
     const broker = BrokerMemory.create('texts').configure({}).attach();
     await broker.connect();
@@ -93,7 +93,7 @@ describe('[1.1] changes over a broker', () => {
     await broker.close();
   });
 
-  test('[1.1.2] resources sent by a service reach the text server; a broken one is dropped', async () => {
+  test('[i18n-t53] resources sent by a service reach the text server; a broken one is dropped', async () => {
     const broker = BrokerMemory.create('puts').configure({}).attach();
     await broker.connect();
     const written: unknown[] = [];
@@ -114,7 +114,7 @@ describe('[1.1] changes over a broker', () => {
     await broker.close();
   });
 
-  test('[1.1.3] a put whose body is not an object is dropped with a warning, never a failure of the handler', async () => {
+  test('[i18n-t54] a put whose body is not an object is dropped with a warning, never a failure of the handler', async () => {
     const broker = BrokerMemory.create('raw-puts').configure({}).attach();
     await broker.connect();
     const lines: unknown[][] = [];
@@ -146,7 +146,7 @@ describe('[1.1] changes over a broker', () => {
     }
   });
 
-  test('[1.1.4] on an optional broker that is down at start the puts are served once it is back', async () => {
+  test('[i18n-t55] on an optional broker that is down at start the puts are served once it is back', async () => {
     const broker = BrokerMemory.create('late-puts').configure({}).optional().attach();
     const written: unknown[] = [];
     // Down: it does not fail the start.
@@ -173,7 +173,7 @@ describe('[1.1] changes over a broker', () => {
     }
   });
 
-  test('[1.1.5] on a required broker that is down the puts fail with the unavailable error', async () => {
+  test('[i18n-t56] on a required broker that is down the puts fail with the unavailable error', async () => {
     BrokerMemory.create('down-puts').configure({}).attach();
     await assert.rejects(
       serveTextPuts('down-puts', { putResource: (value) => Promise.resolve(value) }),

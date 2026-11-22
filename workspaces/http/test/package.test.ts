@@ -2,16 +2,16 @@ import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import { testMatch } from '@leyyo/core/testing';
 
-describe('[1.1] package', () => {
-  test('[1.1.1] loads; reading and sending are tested end to end in @leyyo/i18n-webhook', async () => {
+describe('package', () => {
+  test('[i18n-t80] loads; reading and sending are tested end to end in @leyyo/i18n-webhook', async () => {
     const http = await import('@leyyo/i18n-http');
     assert.equal(typeof http.httpTextReader('texts').catalogs, 'function');
     assert.equal(typeof http.httpTextSender('texts').send, 'function');
   });
 });
 
-describe('[1.2] headers', () => {
-  test('[1.2.2] come from textHttpAuth of the base @leyyo/i18n; the channel does not export it', async () => {
+describe('headers', () => {
+  test('[i18n-t81] come from textHttpAuth of the base @leyyo/i18n; the channel does not export it', async () => {
     const http: Record<string, unknown> = await import('@leyyo/i18n-http');
     const { textHttpAuth } = await import('@leyyo/i18n');
     assert.equal(http['textHttpAuth'], undefined);
@@ -19,8 +19,8 @@ describe('[1.2] headers', () => {
   });
 });
 
-describe('[1.3] answers of the text server', () => {
-  test('[1.3.1] an answer that is no record of texts is an HttpClientBodyError, never a native error', async () => {
+describe('answers of the text server', () => {
+  test('[i18n-t82] an answer that is no record of texts is an HttpClientBodyError, never a native error', async () => {
     const { provider } = await import('@leyyo/core');
     const { HttpClient, HttpClientBodyError } = await import('@leyyo/http');
     const { MemoryHttpClientProvider } = await import('@leyyo/http/testing');

@@ -13,9 +13,11 @@ import {
   envSource,
   ErrorDef,
   errorTexts,
+  Field,
   Fqn,
   type HandlerContext,
   languagePolicy,
+  Output,
   packageAssets,
   provider,
   testResets,
@@ -33,8 +35,8 @@ afterEach(async () => {
   await testResets.$testRun();
 });
 
-describe('[1.1] standard tags', () => {
-  test('[1.1.1] are taken without registering, canonical', () => {
+describe('standard tags', () => {
+  test('[i18n-t83] are taken without registering, canonical', () => {
     assert.equal(locales.find('pt-br'), 'pt-BR');
     assert.equal(locales.find('ZH-hant-tw'), 'zh-Hant-TW');
     assert.equal(locales.find('sr_latn_rs'), 'sr-Latn-RS');
@@ -43,7 +45,7 @@ describe('[1.1] standard tags', () => {
     testMatch.same(locales.registered, []);
   });
 
-  test('[1.1.2] a standard tag is not registered; the fix says so', () => {
+  test('[i18n-t84] a standard tag is not registered; the fix says so', () => {
     const error = thrown(() => locales.register('pt-br'));
     assert.ok(error.message.includes('needs no registration'));
     testMatch.like(error.params, { $code: 'leyyo.i18n.invalid-locale' });
@@ -51,8 +53,8 @@ describe('[1.1] standard tags', () => {
   });
 });
 
-describe('[1.2] custom locales', () => {
-  test('[1.2.1] are registered in the -x- form, canonical', () => {
+describe('custom locales', () => {
+  test('[i18n-t85] are registered in the -x- form, canonical', () => {
     assert.equal(locales.register('EN-x-Foo-BAR', { parent: 'en' }), 'en-x-foo-bar');
     assert.equal(locales.register('pt-br-x-legal'), 'pt-BR-x-legal');
     testMatch.same(locales.registered, ['en-x-foo-bar', 'pt-BR-x-legal']);
@@ -61,7 +63,7 @@ describe('[1.2] custom locales', () => {
     assert.equal(locales.find('pt-BR-x-other'), 'pt-BR');
   });
 
-  test('[1.2.2] another form is refused; the fix gives the -x- form', () => {
+  test('[i18n-t86] another form is refused; the fix gives the -x- form', () => {
     const error = thrown(() => locales.register('en-Foo-Bar'));
     testMatch.like(error.params, {
       $code: 'leyyo.i18n.invalid-locale',
@@ -84,7 +86,7 @@ describe('[1.2] custom locales', () => {
     );
   });
 
-  test('[1.2.3] a name is registered once, in any spelling', () => {
+  test('[i18n-t87] a name is registered once, in any spelling', () => {
     locales.register('en-x-foo-bar', { aliases: ['en-Foo-Bar'] });
     for (const spelling of ['en-x-foo-bar', 'EN-X-FOO-BAR', 'en_x_foo_bar']) {
       const error = thrown(() => locales.register(spelling));
@@ -96,7 +98,7 @@ describe('[1.2] custom locales', () => {
     testMatch.same(locales.registered, ['en-x-foo-bar']);
   });
 
-  test('[1.2.4] a parent is standard or registered before', () => {
+  test('[i18n-t88] a parent is standard or registered before', () => {
     testMatch.like(thrown(() => locales.register('en-x-a', { parent: 'en-x-b' })).params, {
       $code: 'leyyo.i18n.unknown-locale',
       locale: 'en-x-b',
@@ -109,8 +111,8 @@ describe('[1.2] custom locales', () => {
   });
 });
 
-describe('[1.3] aliases', () => {
-  test('[1.3.1] lead a caller to the registered tag', () => {
+describe('aliases', () => {
+  test('[i18n-t89] lead a caller to the registered tag', () => {
     locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar', 'foo_bar'] });
     assert.equal(locales.find('en-foo-bar'), 'en-x-foo-bar');
     assert.equal(locales.find('FOO-BAR'), 'en-x-foo-bar');
@@ -120,7 +122,7 @@ describe('[1.3] aliases', () => {
     });
   });
 
-  test('[1.3.2] are unique and never a registered tag', () => {
+  test('[i18n-t90] are unique and never a registered tag', () => {
     locales.register('en-x-foo', { aliases: ['en-Foo'] });
     testMatch.like(thrown(() => locales.register('en-x-bar', { aliases: ['EN_FOO'] })).params, {
       $code: 'leyyo.i18n.duplicate-locale-alias',
@@ -144,8 +146,8 @@ describe('[1.3] aliases', () => {
   });
 });
 
-describe('[1.4] startup only', () => {
-  test('[1.4.1] registering and configuring are refused after the first call', () => {
+describe('startup only', () => {
+  test('[i18n-t91] registering and configuring are refused after the first call', () => {
     locales.register('en-x-early');
     assert.equal(locales.negotiate('tr')?.locale, 'tr');
     testMatch.like(thrown(() => locales.register('en-x-late')).params, {
@@ -162,14 +164,14 @@ describe('[1.4] startup only', () => {
     testMatch.same(locales.registered, ['en-x-early']);
   });
 
-  test('[1.4.2] the first text lookup counts as a call too', () => {
+  test('[i18n-t92] the first text lookup counts as a call too', () => {
     locales.chain('en');
     testMatch.like(thrown(() => locales.register('en-x-late')).params, {
       $code: 'leyyo.i18n.locale-late',
     });
   });
 
-  test('[1.4.3] an allowed locale is standard or registered', () => {
+  test('[i18n-t93] an allowed locale is standard or registered', () => {
     testMatch.like(
       thrown(() => {
         locales.configure({ allowed: ['en', 'en-x-none'] });
@@ -185,8 +187,8 @@ describe('[1.4] startup only', () => {
   });
 });
 
-describe('[1.5] fallback chain', () => {
-  test('[1.5.1] the locale, its shorter forms, then the default language', () => {
+describe('fallback chain', () => {
+  test('[i18n-t94] the locale, its shorter forms, then the default language', () => {
     locales.register('pt-BR-x-legal');
     // The default keeps its region only under the policy of the locales.
     locales.attach();
@@ -196,15 +198,15 @@ describe('[1.5] fallback chain', () => {
     testMatch.same(locales.chain('en'), ['en', 'en-GB']);
   });
 
-  test('[1.5.2] a parent given at registration wins', () => {
+  test('[i18n-t95] a parent given at registration wins', () => {
     locales.register('en-x-foo', { parent: 'en-GB' });
     locales.register('en-x-foo-bar', { parent: 'en-x-foo', aliases: ['en-Foo-Bar'] });
     testMatch.same(locales.chain('en-Foo-Bar'), ['en-x-foo-bar', 'en-x-foo', 'en-GB', 'en']);
   });
 });
 
-describe('[1.6] negotiation', () => {
-  test('[1.6.1] without allowed locales the first choice is taken as it is', () => {
+describe('negotiation', () => {
+  test('[i18n-t96] without allowed locales the first choice is taken as it is', () => {
     testMatch.same(locales.negotiate('zh-hant-tw, en;q=0.5'), {
       locale: 'zh-Hant-TW',
       language: 'zh',
@@ -215,7 +217,7 @@ describe('[1.6] negotiation', () => {
     assert.equal(locales.negotiate(undefined), undefined);
   });
 
-  test('[1.6.2] the closest allowed locale, by the order of the choices', () => {
+  test('[i18n-t97] the closest allowed locale, by the order of the choices', () => {
     locales.register('pt-BR-x-legal');
     locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'pt-BR-x-legal', 'zh-Hant'] });
     const of = (header: string): string | undefined => locales.negotiate(header)?.locale;
@@ -228,13 +230,13 @@ describe('[1.6] negotiation', () => {
     assert.equal(locales.negotiate('zh-Hant-TW')?.language, 'zh');
   });
 
-  test('[1.6.3] nothing allowed matches: no locale, whatever the default language is', () => {
+  test('[i18n-t98] nothing allowed matches: no locale, whatever the default language is', () => {
     callLanguage.setDefault('de');
     locales.configure({ allowed: ['tr', 'en'] });
     assert.equal(locales.negotiate('fr'), undefined);
   });
 
-  test('[1.6.4] attached, the locales are the language policy of the call', () => {
+  test('[i18n-t99] attached, the locales are the language policy of the call', () => {
     asl.$test({}, () => {
       assert.doesNotThrow(() => {
         callLanguage.set('zh-Hant-TW');
@@ -251,8 +253,8 @@ describe('[1.6] negotiation', () => {
   });
 });
 
-describe('[1.7] formatting', () => {
-  test('[1.7.1] a standard locale formats as itself, a custom one as its parent or standard part', () => {
+describe('formatting', () => {
+  test('[i18n-t100] a standard locale formats as itself, a custom one as its parent or standard part', () => {
     locales.register('pt-BR-x-legal');
     locales.register('en-x-foo', { parent: 'de-CH' });
     locales.register('en-x-foo-bar', { parent: 'en-x-foo' });
@@ -269,7 +271,7 @@ describe('[1.7] formatting', () => {
   });
 });
 
-describe('[1.8] texts per locale', () => {
+describe('texts per locale', () => {
   let root = '';
 
   function write(language: string, value: unknown): void {
@@ -292,7 +294,7 @@ describe('[1.8] texts per locale', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('[1.8.1] a text comes from the first locale of the chain that has it', () => {
+  test('[i18n-t101] a text comes from the first locale of the chain that has it', () => {
     locales.register('pt-BR-x-legal');
     locales.attach();
     const find = (key: string, language: string): string | undefined =>
@@ -312,7 +314,7 @@ describe('[1.8] texts per locale', () => {
     });
   });
 
-  test('[1.8.2] a text file of a locale is named after its canonical tag, registered', () => {
+  test('[i18n-t102] a text file of a locale is named after its canonical tag, registered', () => {
     testMatch.like(
       thrown(() => {
         locales.attach();
@@ -338,9 +340,17 @@ const source = envSource({ env: {} });
 @ErrorDef({ message: 'Order {{orderId}} is locked', fqn: 'velo.shop.OrderLockedError' })
 class OrderLockedError extends ConflictError {}
 
+/** The language a call reached, as the order route answers it. */
+class CallLanguageDto {
+  @Field('string') language!: string;
+  @Field('string') locale!: string;
+  @Field('string | undefined') title?: string;
+}
+
 @HttpApi('/orders')
 class OrderApi {
   @Get()
+  @Output(CallLanguageDto)
   list(): Promise<{ language: string; locale: string; title: string | undefined }> {
     return contract({});
   }
@@ -382,7 +392,7 @@ class OrderController extends OrderApi {
   }
 }
 
-describe('[1.9] over HTTP', () => {
+describe('over HTTP', () => {
   let root = '';
 
   beforeEach(() => {
@@ -415,7 +425,7 @@ describe('[1.9] over HTTP', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('[1.9.1] Accept-Language gets the closest locale through the language policy', async () => {
+  test('[i18n-t103] Accept-Language gets the closest locale through the language policy', async () => {
     const server = MemoryHttpProvider.create().attach();
     httpServer.mount({ controllers: [OrderController] });
     const ask = async (header?: string): Promise<{ body: unknown }> => {
@@ -437,7 +447,7 @@ describe('[1.9] over HTTP', () => {
     testMatch.like(await ask(), { body: { locale: 'en' } });
   });
 
-  test('[1.9.2] an error answer is written in the locale and says so', async () => {
+  test('[i18n-t104] an error answer is written in the locale and says so', async () => {
     const server = MemoryHttpProvider.create().attach();
     httpServer.mount({ controllers: [OrderController] });
     const reply = await server.inject({
@@ -450,7 +460,7 @@ describe('[1.9] over HTTP', () => {
     testMatch.like(reply.body, { message: 'Foo order 5 is locked' });
   });
 
-  test('[1.9.3] an alias to a standard tag reaches the call as its target', async () => {
+  test('[i18n-t105] an alias to a standard tag reaches the call as its target', async () => {
     locales.alias('ZH-tw', 'zh-Hant');
     const server = MemoryHttpProvider.create().attach();
     httpServer.mount({ controllers: [OrderController] });
@@ -470,7 +480,7 @@ describe('[1.9] over HTTP', () => {
     assert.equal(error.headers['Content-Language'], 'zh-Hant');
   });
 
-  test('[1.9.4] a caller asking for nothing allowed gets the default texts and no Content-Language', async () => {
+  test('[i18n-t106] a caller asking for nothing allowed gets the default texts and no Content-Language', async () => {
     const server = MemoryHttpProvider.create().attach();
     httpServer.mount({ controllers: [OrderController] });
     const reply = await server.inject({
@@ -484,8 +494,8 @@ describe('[1.9] over HTTP', () => {
   });
 });
 
-describe('[1.10] the language policy', () => {
-  test('[1.10.1] accepts standard, custom and alias tags, cut to the allowed ones', () => {
+describe('the language policy', () => {
+  test('[i18n-t107] accepts standard, custom and alias tags, cut to the allowed ones', () => {
     locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] });
     locales.configure({ allowed: ['en', 'tr', 'pt-BR', 'zh-Hant', 'en-x-foo-bar'] });
     locales.attach();
@@ -508,7 +518,7 @@ describe('[1.10] the language policy', () => {
     });
   });
 
-  test('[1.10.2] a second attach meets the policy in use; a reset takes it back', () => {
+  test('[i18n-t108] a second attach meets the policy in use; a reset takes it back', () => {
     locales.attach();
     testMatch.like(
       thrown(() => {
@@ -522,8 +532,8 @@ describe('[1.10] the language policy', () => {
   });
 });
 
-describe('[1.11] aliases of any locale', () => {
-  test('[1.11.1] an alias to a standard tag leads negotiate and accept to its target', () => {
+describe('aliases of any locale', () => {
+  test('[i18n-t109] an alias to a standard tag leads negotiate and accept to its target', () => {
     assert.equal(locales.alias('zh-TW', 'zh-hant-tw'), 'zh-Hant-TW');
     assert.equal(locales.alias('no', 'nb'), 'nb');
     assert.equal(locales.find('zh-TW'), 'zh-Hant-TW');
@@ -533,7 +543,7 @@ describe('[1.11] aliases of any locale', () => {
     assert.equal(locales.find('iw'), 'he');
   });
 
-  test('[1.11.2] the alias is matched in any case and spelling; allowed locales cut the target', () => {
+  test('[i18n-t110] the alias is matched in any case and spelling; allowed locales cut the target', () => {
     locales.register('en-x-foo-bar', { parent: 'en' });
     locales.alias('foo', 'en-x-foo-bar');
     locales.alias('ZH-tw', 'zh-Hant-TW');
@@ -550,7 +560,7 @@ describe('[1.11] aliases of any locale', () => {
     });
   });
 
-  test('[1.11.3] an alias is unique across both tables', () => {
+  test('[i18n-t111] an alias is unique across both tables', () => {
     locales.register('en-x-foo', { aliases: ['en-Foo'] });
     locales.alias('iw', 'he');
     testMatch.like(thrown(() => locales.alias('IW', 'yi')).params, {
@@ -570,7 +580,7 @@ describe('[1.11] aliases of any locale', () => {
     });
   });
 
-  test('[1.11.4] an alias is never a registered tag nor its own target', () => {
+  test('[i18n-t112] an alias is never a registered tag nor its own target', () => {
     locales.register('en-x-foo');
     testMatch.like(thrown(() => locales.alias('EN-X-FOO', 'en')).params, {
       $code: 'leyyo.i18n.duplicate-locale-alias',
@@ -585,7 +595,7 @@ describe('[1.11] aliases of any locale', () => {
     });
   });
 
-  test('[1.11.5] the target is a standard tag or a registered custom locale', () => {
+  test('[i18n-t113] the target is a standard tag or a registered custom locale', () => {
     testMatch.like(thrown(() => locales.alias('foo', 'en-x-none')).params, {
       $code: 'leyyo.i18n.unknown-locale',
       locale: 'en-x-none',
@@ -597,7 +607,7 @@ describe('[1.11] aliases of any locale', () => {
     assert.equal(locales.find('foo'), 'foo');
   });
 
-  test('[1.11.6] an alias is refused after the first call', () => {
+  test('[i18n-t114] an alias is refused after the first call', () => {
     locales.alias('zh-TW', 'zh-Hant-TW');
     locales.negotiate('en');
     testMatch.like(thrown(() => locales.alias('no', 'nb')).params, {
@@ -607,15 +617,15 @@ describe('[1.11] aliases of any locale', () => {
   });
 });
 
-describe('[1.12] Accept-Language edge cases', () => {
-  test('[1.12.1] q=0 excludes a tag, also when it is the only one', () => {
+describe('Accept-Language edge cases', () => {
+  test('[i18n-t115] q=0 excludes a tag, also when it is the only one', () => {
     locales.configure({ allowed: ['en', 'tr'] });
     assert.equal(locales.negotiate('tr;q=0'), undefined);
     assert.equal(locales.negotiate('tr;q=0.000, en;q=0.1')?.locale, 'en');
     assert.equal(locales.negotiate('tr;q=0, *;q=0.5'), undefined);
   });
 
-  test('[1.12.2] malformed weights leave their entry out; q is matched in any case', () => {
+  test('[i18n-t116] malformed weights leave their entry out; q is matched in any case', () => {
     locales.configure({ allowed: ['en', 'tr', 'de'] });
     assert.equal(locales.negotiate('tr;q=2, en;q=0.5')?.locale, 'en');
     assert.equal(locales.negotiate('tr;q=abc, en;q=0.1')?.locale, 'en');
@@ -627,7 +637,7 @@ describe('[1.12] Accept-Language edge cases', () => {
     assert.equal(locales.negotiate(';;;, ,'), undefined);
   });
 
-  test('[1.12.3] extensions are dropped; a private-use-only tag is malformed', () => {
+  test('[i18n-t117] extensions are dropped; a private-use-only tag is malformed', () => {
     locales.register('en-x-foo-bar', { parent: 'en' });
     assert.equal(locales.negotiate('en-US-u-ca-buddhist')?.locale, 'en-US');
     assert.equal(locales.negotiate('de-t-en-h0-hybrid')?.locale, 'de');
@@ -636,7 +646,7 @@ describe('[1.12] Accept-Language edge cases', () => {
     assert.equal(locales.negotiate('en-u-nu-thai-x-foo-bar')?.locale, 'en-x-foo-bar');
   });
 
-  test('[1.12.4] a locale of another script is never taken: zh-TW is zh-Hant', () => {
+  test('[i18n-t118] a locale of another script is never taken: zh-TW is zh-Hant', () => {
     locales.configure({ allowed: ['en', 'zh', 'zh-Hans', 'zh-Hant', 'sr'] });
     assert.equal(locales.negotiate('zh-TW')?.locale, 'zh-Hant');
     assert.equal(locales.negotiate('zh-CN')?.locale, 'zh');
@@ -646,20 +656,20 @@ describe('[1.12] Accept-Language edge cases', () => {
     assert.equal(locales.negotiate('sr-Cyrl-RS')?.locale, 'sr');
   });
 
-  test('[1.12.5] without a locale of its script, the next choice of the caller is taken', () => {
+  test('[i18n-t119] without a locale of its script, the next choice of the caller is taken', () => {
     locales.configure({ allowed: ['en', 'zh-Hans'] });
     assert.equal(locales.negotiate('zh-TW, en;q=0.5')?.locale, 'en');
     assert.equal(locales.negotiate('zh-TW'), undefined);
   });
 
-  test('[1.12.6] tags are matched in any case and with underscores', () => {
+  test('[i18n-t120] tags are matched in any case and with underscores', () => {
     locales.configure({ allowed: ['pt-BR', 'zh-Hant'] });
     assert.equal(locales.negotiate('PT-br')?.locale, 'pt-BR');
     assert.equal(locales.negotiate('ZH_hant_TW')?.locale, 'zh-Hant');
     assert.equal(locales.negotiate('pt-pt')?.locale, 'pt-BR');
   });
 
-  test('[1.12.7] the policy answers undefined too, and the default stays with the caller', () => {
+  test('[i18n-t121] the policy answers undefined too, and the default stays with the caller', () => {
     locales.configure({ allowed: ['tr'] });
     locales.attach();
     assert.equal(languagePolicy.negotiate('de'), undefined);

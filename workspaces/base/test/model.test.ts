@@ -20,8 +20,8 @@ const task: TextCatalog = {
   },
 };
 
-describe('[2.1] checks', () => {
-  test('[2.1.1] a catalog of the model passes as it is', () => {
+describe('checks', () => {
+  test('[i18n-t38] a catalog of the model passes as it is', () => {
     testMatch.same(textCheck.catalog(task), task);
     testMatch.same(textCheck.bundle({ name: 'company.project.web', catalogs: ['a.b', 'a.b'] }), {
       name: 'company.project.web',
@@ -29,7 +29,7 @@ describe('[2.1] checks', () => {
     });
   });
 
-  test('[2.1.2] a broken catalog names the path and the reason', () => {
+  test('[i18n-t39] a broken catalog names the path and the reason', () => {
     const cases: [unknown, string][] = [
       [{ ...task, name: 'Task' }, 'name'],
       [{ ...task, type: 'page' }, 'type'],
@@ -46,7 +46,7 @@ describe('[2.1] checks', () => {
     }
   });
 
-  test('[2.1.3] a resource has no type, no $ref and no variations', () => {
+  test('[i18n-t40] a resource has no type, no $ref and no variations', () => {
     const resource = {
       entity: 'company.project.Product',
       key: '42|01',
@@ -61,7 +61,7 @@ describe('[2.1] checks', () => {
     assert.throws(() => textCheck.resource({ ...resource, variations: [] }), InvalidTextError);
   });
 
-  test('[2.1.4] the variations of a read leave out the reserved keys and keep every value', () => {
+  test('[i18n-t41] the variations of a read leave out the reserved keys and keep every value', () => {
     testMatch.same(
       textCheck.variations({
         language: 'tr',
@@ -75,7 +75,7 @@ describe('[2.1] checks', () => {
     );
   });
 
-  test('[2.1.5] a text may hold locales: regions, scripts and custom ones of @leyyo/i18n-locale', () => {
+  test('[i18n-t42] a text may hold locales: regions, scripts and custom ones of @leyyo/i18n-locale', () => {
     const values = {
       code: { pt: 'Código', 'pt-BR': 'Cód.', 'zh-Hant': '代碼', 'pt-BR-x-legal': 'Código legal' },
     };
@@ -86,7 +86,7 @@ describe('[2.1] checks', () => {
     );
   });
 
-  test('[2.1.6] a change is checked: names, languages and keys, never a key of the prototype', () => {
+  test('[i18n-t43] a change is checked: names, languages and keys, never a key of the prototype', () => {
     const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
     const catalogs = { 'company.p.Task#properties': { code: { tr: 'Kod' } }, 'company.x': {} };
     testMatch.same(textCheck.catalogsChange({ catalogs }), { catalogs });
@@ -130,20 +130,20 @@ describe('[2.1] checks', () => {
   });
 });
 
-describe('[2.3] texts and topics', () => {
-  test('[2.3.1] plain texts take the language, its base, then the fallback', () => {
+describe('texts and topics', () => {
+  test('[i18n-t44] plain texts take the language, its base, then the fallback', () => {
     const doc = { a: { tr: 'A-tr', en: 'A-en' }, b: { en: 'B-en' }, c: { de: 'C-de' } };
     testMatch.same(textResolver.plain(doc, 'tr-TR', 'en'), { a: 'A-tr', b: 'B-en' });
     testMatch.same(textResolver.plain(doc, 'tr'), { a: 'A-tr' });
   });
 
-  test('[2.3.3] a text of a language is only its own, never a member of the prototype', () => {
+  test('[i18n-t45] a text of a language is only its own, never a member of the prototype', () => {
     const doc = { a: { en: 'A-en' } };
     testMatch.same(textResolver.plain(doc, 'toString'), {});
     testMatch.same(textResolver.plain(doc, 'constructor', 'hasOwnProperty'), {});
   });
 
-  test('[2.3.4] an alias is only an own one; a name of the prototype gets the default', () => {
+  test('[i18n-t46] an alias is only an own one; a name of the prototype gets the default', () => {
     const map = { publishable: ['tr', 'en'], default: 'en', aliases: { az: 'tr' } } as const;
     assert.equal(textLanguages.resolve('az', map), 'tr');
     assert.equal(textLanguages.resolve('constructor', map), 'en');
@@ -151,7 +151,7 @@ describe('[2.3] texts and topics', () => {
     assert.equal(textLanguages.resolve('toString', map), 'en');
   });
 
-  test('[2.3.2] topics are lowercase kebab-case segments of the name', () => {
+  test('[i18n-t47] topics are lowercase kebab-case segments of the name', () => {
     assert.equal(
       textTopics.catalog('company.project.Task#properties'),
       'company.project.task.properties.i18n-catalog-changed',

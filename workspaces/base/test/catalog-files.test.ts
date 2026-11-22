@@ -15,8 +15,8 @@ const errors: TextCatalog = {
   values: { OrderLockedError: { en: 'Order {{orderId}} is locked' } },
 };
 
-describe('[4.1] files', () => {
-  test('[4.1.1] a file is { version, name, type, data }, the version the major and minor of @leyyo/i18n', () => {
+describe('files', () => {
+  test('[i18n-t33] a file is { version, name, type, data }, the version the major and minor of @leyyo/i18n', () => {
     assert.equal(textCatalogFiles.version, pkg.version.split('.').slice(0, 2).join('.'));
     testMatch.same(textCatalogFiles.of(errors), {
       version: textCatalogFiles.version,
@@ -26,7 +26,7 @@ describe('[4.1] files', () => {
     });
   });
 
-  test('[4.1.2] reading leaves out empty texts and keys without a text', () => {
+  test('[i18n-t34] reading leaves out empty texts and keys without a text', () => {
     const file = {
       version: textCatalogFiles.version,
       name: 'company.project.TaskStatus',
@@ -40,7 +40,7 @@ describe('[4.1] files', () => {
     });
   });
 
-  test('[4.1.3] another version, or a file that breaks the model, is refused', () => {
+  test('[i18n-t35] another version, or a file that breaks the model, is refused', () => {
     const file = { ...textCatalogFiles.of(errors), version: '9.9' };
     assert.throws(() => textCatalogFiles.read(file), TextFileVersionError);
     assert.throws(
@@ -54,8 +54,8 @@ describe('[4.1] files', () => {
   });
 });
 
-describe('[4.2] merge', () => {
-  test('[4.2.1] adds only what the server lacks; an existing text stays', () => {
+describe('merge', () => {
+  test('[i18n-t36] adds only what the server lacks; an existing text stays', () => {
     const incoming: TextCatalog = {
       name: errors.name,
       type: 'errors',
@@ -73,7 +73,7 @@ describe('[4.2] merge', () => {
     testMatch.same(errors.values['OrderLockedError'], { en: 'Order {{orderId}} is locked' });
   });
 
-  test('[4.2.2] a catalog the server lacks is taken whole; a second merge adds nothing', () => {
+  test('[i18n-t37] a catalog the server lacks is taken whole; a second merge adds nothing', () => {
     const first = textCatalogFiles.merge(undefined, errors);
     testMatch.same(first, { catalog: errors, added: ['OrderLockedError.en'] });
     testMatch.same(textCatalogFiles.merge(first.catalog, errors).added, []);
