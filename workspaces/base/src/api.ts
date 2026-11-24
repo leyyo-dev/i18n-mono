@@ -223,7 +223,6 @@ export class TextChangeApi {
   @Post('/catalogs')
   @Input(CatalogsChangeInput)
   @Output('undefined')
-  @Status(204)
   catalogs(input: CatalogsChangeInput): Promise<void> {
     return contract(input);
   }
@@ -232,7 +231,6 @@ export class TextChangeApi {
   @Post('/resources')
   @Input(ResourcesChangeInput)
   @Output('undefined')
-  @Status(204)
   resources(input: ResourcesChangeInput): Promise<void> {
     return contract(input);
   }
@@ -241,7 +239,6 @@ export class TextChangeApi {
   @Post('/bundles')
   @Input(BundleChangeInput)
   @Output('undefined')
-  @Status(204)
   bundles(input: BundleChangeInput): Promise<void> {
     return contract(input);
   }
@@ -298,7 +295,6 @@ export class TextBundleApi {
    */
   @Delete('/:name')
   @Input(BundlePath)
-  @Status(204)
   @Output('undefined')
   remove(input: BundlePath): Promise<void> {
     return contract(input);
@@ -357,7 +353,6 @@ export class TextCatalogApi {
    */
   @Delete('/:name')
   @Input(CatalogPath)
-  @Status(204)
   @Output('undefined')
   remove(input: CatalogPath): Promise<void> {
     return contract(input);
@@ -422,7 +417,6 @@ export class TextResourceApi {
    */
   @Delete('/:entity/:key')
   @Input(ResourcePath)
-  @Status(204)
   @Output('undefined')
   remove(input: ResourcePath): Promise<void> {
     return contract(input);

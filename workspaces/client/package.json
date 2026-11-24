@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-client",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "The text client of a Leyyo service: texts of a text server through cache-aside, with source modes and changes applied",
   "keywords": [
     "leyyo",
@@ -12,13 +12,13 @@
     "x-be-component",
     "x-mr-child"
   ],
-  "homepage": "https://github.com/leyyonet/i18n-mono#readme",
+  "homepage": "https://github.com/leyyo-dev/i18n-mono#readme",
   "bugs": {
-    "url": "https://github.com/leyyonet/i18n-mono/issues"
+    "url": "https://github.com/leyyo-dev/i18n-mono/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leyyonet/i18n-mono.git",
+    "url": "git+https://github.com/leyyo-dev/i18n-mono.git",
     "directory": "workspaces/client"
   },
   "license": "ISC",

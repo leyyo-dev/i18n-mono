@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-http",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "description": "The HTTP channel of the Leyyo text client: reading a text server and sending resources to it",
   "keywords": [
     "leyyo",
@@ -11,13 +11,13 @@
     "x-be-component",
     "x-mr-child"
   ],
-  "homepage": "https://github.com/leyyonet/i18n-mono#readme",
+  "homepage": "https://github.com/leyyo-dev/i18n-mono#readme",
   "bugs": {
-    "url": "https://github.com/leyyonet/i18n-mono/issues"
+    "url": "https://github.com/leyyo-dev/i18n-mono/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leyyonet/i18n-mono.git",
+    "url": "git+https://github.com/leyyo-dev/i18n-mono.git",
     "directory": "workspaces/http"
   },
   "license": "ISC",
