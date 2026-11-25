@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-client",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "description": "The text client of a Leyyo service: texts of a text server through cache-aside, with source modes and changes applied",
   "keywords": [
     "leyyo",
@@ -42,7 +42,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=26"
+    "node": ">=24"
   },
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
