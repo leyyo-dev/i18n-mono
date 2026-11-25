@@ -91,7 +91,8 @@ class WebhookTextNotifier implements TextNotifier {
 /**
  * A notifier of the text server that calls the webhook of a service (`textWebhookApi` there) with
  * the changes it wants: `server.notify(webhookTextNotifier({ client: 'orders', bundles: [...] }))`,
- * on the text server, an external service. One per service; a failed call is logged by the server and not tried again.
+ * on the text server, an external service. One per service; a failed call is logged by the server
+ * and not tried again.
  */
 export function webhookTextNotifier(options: WebhookTextOptions): TextNotifier {
   return new WebhookTextNotifier(options);

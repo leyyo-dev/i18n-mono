@@ -41,15 +41,14 @@ type SharedEntry = { readonly v: unknown } | { readonly m: 1 };
 
 /**
  * Cache-aside with negative caching (the leyyo `cas` rule) for the texts of a service: the local
- * cache, then the shared one when given, then the text server. Keys that miss
- * both are read from the server once per process at a time; a failing read caches nothing. The
- * shared cache is only a cache (the global `cas` rule): when it fails, a read takes its keys as
- * misses and a write or a clear is skipped, each logged at `warn`, so a Redis outage never fails a text the
- * server answers. Every
- * key is listed under its subject, so a change clears every variation and language of it. The
+ * cache, then the shared one when given, then the text server. Keys that miss both are read from
+ * the server once per process at a time; a failing read caches nothing. The shared cache is only a
+ * cache (the global `cas` rule): when it fails, a read takes its keys as misses and a write or a
+ * clear is skipped, each logged at `warn`, so a Redis outage never fails a text the server answers.
+ * Every key is listed under its subject, so a change clears every variation and language of it. The
  * local cache is a least-recently-used one of at most `maxEntries`: an expired entry is deleted
- * when it is found, the least recently read one when a new one would pass the limit; an eviction
- * is counted (`evicted`), the first one warned of, every one logged at debug.
+ * when it is found, the least recently read one when a new one would pass the limit; an eviction is
+ * counted (`evicted`), the first one warned of, every one logged at debug.
  */
 export class TextCache {
   /** In the order of their last use, the least recent first. */
