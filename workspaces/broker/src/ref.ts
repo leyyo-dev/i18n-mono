@@ -10,7 +10,9 @@ export class BrokerRef {
   }
 
   /**
-   *
+   * The broker: the one given, or the one attached under the name, looked up on the first call and
+   * kept.
+   * @throws {DeveloperError} `leyyo.broker.not-found` when no broker is attached under the name.
    */
   get(): BrokerBase {
     this._broker ??= this._ref instanceof BrokerBase ? this._ref : brokers.get(this._ref);

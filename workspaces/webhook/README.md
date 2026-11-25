@@ -72,7 +72,7 @@ server.notify(
   place:
 
   ```ts
-  import { brokerTextNotifier } from '@leyyo/i18n-broker';
+  import { brokerTextNotifier } from '@leyyo/i18n-broker/server';
   const relay = brokerTextNotifier('main');
   textWebhookApi({
     auth: textWebhookAuth.apiKey(key),

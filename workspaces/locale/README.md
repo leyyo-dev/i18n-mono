@@ -116,7 +116,7 @@ RFC 4647:
 
 ## Breaking
 
-- Next release (after 2.0.1): `locales.negotiate` answers `LocaleMatch | undefined` and no longer falls back
+- 2.0.2: `locales.negotiate` answers `LocaleMatch | undefined` and no longer falls back
   to the default language (or to the first allowed locale when the default is not allowed). The
   `negotiate` of the language policy follows the contract of leyyo/core: `undefined` when nothing
   matches. A caller that needs a locale applies its default: `locales.negotiate(h)?.locale ??

@@ -115,8 +115,7 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
  * (`TextPlain`): a language that is not published is read as its alias or the default, never an
  * error, and a text missing in it falls back to the default. A name or key that does not exist is
  * left out of the answer. A service reads it through
- * `@leyyo/i18n-http`; a text server serves it (an external one; the reference of
- * leyyo/playbook-mono until then).
+ * `@leyyo/i18n-http`; the text server, an external service, serves it.
  */
 @HttpApi('/leyyo/texts')
 export class TextReadApi {
@@ -260,9 +259,7 @@ export class PutBundleInput {
 /** Keeps the bundles of a text server. */
 @HttpApi('/leyyo/text-bundles')
 export class TextBundleApi {
-  /**
-   *
-   */
+  /** The bundles of the server, a page at a time (`limit`, `offset`), with their catalogs. */
   @Get()
   @Input(PageQuery)
   @Output(HttpList.type(TextBundleDto))
@@ -271,7 +268,8 @@ export class TextBundleApi {
   }
 
   /**
-   *
+   * The bundle of the name, with its catalogs.
+   * @throws {TextNotFoundError} for a bundle the server does not have.
    */
   @Get('/:name')
   @Input(BundlePath)
@@ -281,7 +279,9 @@ export class TextBundleApi {
   }
 
   /**
-   *
+   * Writes the bundle whole, created or replaced, and answers it as kept; the services hear the
+   * change (`bundleChanged` of the server's notifiers). `by` names the writer in the log.
+   * @throws {InvalidTextError} for a bundle that breaks the model.
    */
   @Put('/:name')
   @Input(PutBundleInput)
@@ -291,7 +291,8 @@ export class TextBundleApi {
   }
 
   /**
-   *
+   * Removes the bundle; the services hear it as a bundle with no catalogs.
+   * @throws {TextNotFoundError} for a bundle the server does not have.
    */
   @Delete('/:name')
   @Input(BundlePath)
@@ -318,9 +319,7 @@ export class PutCatalogInput {
 /** Keeps the catalogs of a text server. */
 @HttpApi('/leyyo/text-catalogs')
 export class TextCatalogApi {
-  /**
-   *
-   */
+  /** The catalogs of the server, a page at a time (`limit`, `offset`), in every language. */
   @Get()
   @Input(PageQuery)
   @Output(HttpList.type(TextCatalogDto))
@@ -329,7 +328,8 @@ export class TextCatalogApi {
   }
 
   /**
-   *
+   * The catalog of the name, in every language.
+   * @throws {TextNotFoundError} for a catalog the server does not have.
    */
   @Get('/:name')
   @Input(CatalogPath)
@@ -339,7 +339,11 @@ export class TextCatalogApi {
   }
 
   /**
-   *
+   * Writes the catalog whole, created or replaced, and answers it as kept; the services hear the
+   * change (`catalogsChanged` of the server's notifiers). `by` names the writer in the log.
+   * @throws {InvalidTextError} for a catalog that breaks the model.
+   * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
+   * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
   @Put('/:name')
   @Input(PutCatalogInput)
@@ -349,7 +353,8 @@ export class TextCatalogApi {
   }
 
   /**
-   *
+   * Removes the catalog; the services hear it as `{}`.
+   * @throws {TextNotFoundError} for a catalog the server does not have.
    */
   @Delete('/:name')
   @Input(CatalogPath)
@@ -382,9 +387,7 @@ export class PutResourceInput {
 /** Keeps the resources of a text server. */
 @HttpApi('/leyyo/text-resources')
 export class TextResourceApi {
-  /**
-   *
-   */
+  /** The resources of the entity, a page at a time (`limit`, `offset`), in every language. */
   @Get('/:entity')
   @Input(EntityResourcesQuery)
   @Output(HttpList.type(TextResourceDto))
@@ -393,7 +396,8 @@ export class TextResourceApi {
   }
 
   /**
-   *
+   * The resource of the entity and key, in every language.
+   * @throws {TextNotFoundError} for a resource the server does not have.
    */
   @Get('/:entity/:key')
   @Input(ResourcePath)
@@ -403,7 +407,12 @@ export class TextResourceApi {
   }
 
   /**
-   *
+   * Writes the resource whole, created or replaced, and answers it as kept; the services of the
+   * `server` mode hear the change (`resourcesChanged` of the server's notifiers). `by` names the
+   * writer in the log.
+   * @throws {InvalidTextError} for a resource that breaks the model.
+   * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
+   * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
   @Put('/:entity/:key')
   @Input(PutResourceInput)
@@ -413,7 +422,8 @@ export class TextResourceApi {
   }
 
   /**
-   *
+   * Removes the resource; the services of the `server` mode hear it as `{}`.
+   * @throws {TextNotFoundError} for a resource the server does not have.
    */
   @Delete('/:entity/:key')
   @Input(ResourcePath)

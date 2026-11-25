@@ -422,11 +422,13 @@ describe('malformed messages', () => {
 });
 
 describe('the text cache', () => {
-  /** A shared cache in memory that can fail its writes, or its reads. */
+  /** A shared cache in memory that can fail its writes, its reads, or its clears. */
   class FakeShared implements TextSharedCache {
     readonly values = new Map<string, string>();
+    readonly sets = new Map<string, Set<string>>();
     shouldFail = false;
     shouldFailReads = false;
+    shouldFailClears = false;
 
     async getMany(keys: readonly string[]): Promise<(string | undefined)[]> {
       await Promise.resolve();
@@ -444,15 +446,29 @@ describe('the text cache', () => {
         this.values.set(k, v);
       }
     }
-    delete(keys: readonly string[]): Promise<number> {
-      keys.forEach((k) => this.values.delete(k));
-      return Promise.resolve(keys.length);
+    async delete(keys: readonly string[]): Promise<number> {
+      await Promise.resolve();
+      if (this.shouldFailClears) {
+        throw new ServiceUnavailableError();
+      }
+      keys.forEach((k) => {
+        this.values.delete(k);
+        this.sets.delete(k);
+      });
+      return keys.length;
     }
-    addToSet(): Promise<void> {
+    addToSet(key: string, members: readonly string[]): Promise<void> {
+      const set = this.sets.get(key) ?? new Set<string>();
+      members.forEach((m) => set.add(m));
+      this.sets.set(key, set);
       return Promise.resolve();
     }
-    members(): Promise<string[]> {
-      return Promise.resolve([]);
+    async members(key: string): Promise<string[]> {
+      await Promise.resolve();
+      if (this.shouldFailClears) {
+        throw new ServiceUnavailableError();
+      }
+      return [...(this.sets.get(key) ?? [])];
     }
   }
 
@@ -577,6 +593,64 @@ describe('the text cache', () => {
     assert.equal(lines.split('the shared text cache could not be read').length, 3);
     // The write still goes through: only the read failed.
     assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+  });
+  test('[i18n-t130] a shared cache that cannot be cleared is skipped with one warning; the local cache is cleared', async () => {
+    const shared = new FakeShared();
+    const textCache = new TextCache(shared);
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+    });
+    const fetch = (): Promise<ReadonlyMap<string, string>> =>
+      Promise.resolve(new Map([['a', 'A']]));
+    await textCache.read([keyOf('a')], fetch);
+    assert.equal(textCache.size, 1);
+    shared.shouldFailClears = true;
+    const unhandled = await unhandledOf(async () => {
+      await textCache.clear(['catalog', 'other']);
+    });
+    testMatch.same(unhandled, []);
+    assert.equal(textCache.size, 0);
+    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+    assert.equal(lines.split('the shared text cache could not be cleared').length, 2);
+    // Its keys stay in the shared cache until they expire.
+    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+    shared.shouldFailClears = false;
+    await textCache.clear(['catalog']);
+    assert.equal(shared.values.get('i18n:a'), undefined);
+  });
+
+  test('[i18n-t131] with the shared cache down, every change is applied to the local cache and resolves', async () => {
+    const shared = new FakeShared();
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader, cache: shared });
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warned.mockRestore();
+    });
+    await textClient.catalogValues(['company.p.TaskStatus']);
+    await textClient.resourceValues('company.p.Task', ['t1']);
+    await textClient.bundleCatalogs('company.p.web');
+    shared.shouldFail = true;
+    shared.shouldFailReads = true;
+    shared.shouldFailClears = true;
+    await textClient.applyCatalogs({
+      catalogs: { 'company.p.TaskStatus': { todo: { en: 'To do' } } },
+    });
+    await textClient.applyResources({
+      entity: 'company.p.Task',
+      values: { t1: { name: { en: 'First' } } },
+    });
+    await textClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
+    testMatch.same(await textClient.catalogValues(['company.p.TaskStatus']), {
+      'company.p.TaskStatus': { todo: { en: 'To do' } },
+    });
+    testMatch.same(await textClient.resourceValues('company.p.Task', ['t1']), {
+      t1: { name: { en: 'First' } },
+    });
+    testMatch.same(await textClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
+    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+    assert.equal(lines.split('the shared text cache could not be cleared').length, 4);
   });
 });
 

@@ -44,7 +44,7 @@ type SharedEntry = { readonly v: unknown } | { readonly m: 1 };
  * cache, then the shared one when given, then the text server. Keys that miss
  * both are read from the server once per process at a time; a failing read caches nothing. The
  * shared cache is only a cache (the global `cas` rule): when it fails, a read takes its keys as
- * misses and a write is skipped, both logged at `warn`, so a Redis outage never fails a text the
+ * misses and a write or a clear is skipped, each logged at `warn`, so a Redis outage never fails a text the
  * server answers. Every
  * key is listed under its subject, so a change clears every variation and language of it. The
  * local cache is a least-recently-used one of at most `maxEntries`: an expired entry is deleted
@@ -185,21 +185,27 @@ export class TextCache {
     await this._keep(entries);
   }
 
-  /** Forgets every key of the subjects, in both caches. */
+  /**
+   * Forgets every key of the subjects, in both caches. The local cache is always cleared; when the
+   * shared one fails, the clear is skipped there with one warning (its keys expire with their time
+   * to live), so a Redis outage never fails the change that cleared them.
+   */
   async clear(subjects: readonly string[]): Promise<void> {
-    const sharedKeys: string[] = [];
     for (const subject of subjects) {
       for (const key of this._subjects.get(subject) ?? []) {
         this._local.delete(key);
       }
       this._subjects.delete(subject);
-      if (this._shared !== undefined) {
-        const index = this._indexKey(subject);
-        sharedKeys.push(index, ...(await this._shared.members(index)));
-      }
     }
-    if (this._shared !== undefined && sharedKeys.length > 0) {
-      await this._shared.delete(sharedKeys);
+    if (this._shared === undefined || subjects.length === 0) {
+      return;
+    }
+    try {
+      await this._clearShared(this._shared, subjects);
+    } catch (e) {
+      log.warn('the shared text cache could not be cleared; its texts expire on their own', e, {
+        subjects: subjects.length,
+      });
     }
   }
 
@@ -242,6 +248,16 @@ export class TextCache {
       });
       return [];
     }
+  }
+
+  /** Deletes the keys listed under the subjects in the shared cache, with their lists. */
+  private async _clearShared(shared: TextSharedCache, subjects: readonly string[]): Promise<void> {
+    const sharedKeys: string[] = [];
+    for (const subject of subjects) {
+      const index = this._indexKey(subject);
+      sharedKeys.push(index, ...(await shared.members(index)));
+    }
+    await shared.delete(sharedKeys);
   }
 
   /** Writes the entries to the shared cache and lists them under their subjects there. */

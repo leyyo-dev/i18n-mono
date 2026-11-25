@@ -10,12 +10,12 @@ import type { TextCatalog, TextValue } from './types.ts';
  * text is one not written yet, left for a translator.
  *
  * ```json
- * { "version": "0.1", "name": "company.project#errors", "type": "errors",
+ * { "version": "2.0", "name": "company.project#errors", "type": "errors",
  *   "data": { "OrderLockedError": { "en": "Order {{orderId}} is locked", "tr": "" } } }
  * ```
  */
 export interface TextCatalogFile {
-  /** The major and minor version of `@leyyo/i18n` that wrote it (`0.1`). */
+  /** The major and minor version of `@leyyo/i18n` that wrote it (`2.0` for 2.0.x). */
   readonly version: string;
   /** The catalog's name, unique: an FQN with its part (`company.project.Task#properties`). */
   readonly name: string;

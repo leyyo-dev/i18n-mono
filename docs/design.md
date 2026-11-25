@@ -8,8 +8,8 @@ leyyo/common-mono); on 2026-11-10 the user took the text server itself out of le
 
 Leyyo knows the texts only as the text server produced them. The text server (catalogs written
 with shared parts, references and variations, their resolution, their store) is an external
-service, built outside leyyo; until then leyyo/playbook-mono may stand in for it
-with produced texts only. Here are only the contract it serves and the side of the services:
+service, built outside leyyo; leyyo has no text server of its own, not even a reference one. Here
+are only the contract it serves and the side of the services:
 
 | Package               | What it is                                                                                                                                                       |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
