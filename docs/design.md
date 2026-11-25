@@ -26,6 +26,18 @@ Each package needs only what its channel needs; the client depends on `@leyyo/co
 
 The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `txt` rule).
 
+### 1.1 The routes stay under `/leyyo/`
+
+The routes of the contract (`/leyyo/texts`, `/leyyo/text-bundles`, `/leyyo/text-catalogs`,
+`/leyyo/text-resources`) stay under `/leyyo/`, like the hooks (`/leyyo/hooks/...`): they are
+Leyyo's own operations, not the application's (the user, 2026-11-25). leyyo/server lets only a
+class whose FQN starts with `leyyo.` serve a path under `/leyyo/` (`reservedPath`,
+`leyyo.http.reserved-path`), so the text server can't mount these routes with a controller of its
+own. When the external text server is built, leyyo ships a thin controller for them here (FQN
+`leyyo.i18n...`) that calls an interface the text server implements (read, write, languages);
+the text server binds its implementation and mounts that controller. It is only the routes, not
+the text server: resolution, store and change propagation stay outside leyyo.
+
 ## 2. The produced texts
 
 - **Catalogs** hold the texts of a model or a project, a few per model: services load them whole.
@@ -306,5 +318,6 @@ A locale's texts are a layer over its language, never a copy of it:
 ## 8. Open
 
 - The text server itself: an external service, built outside leyyo later (the user, 2026-11-10).
+  Its routes come from the thin controller of section 1.1.
 - Filtering on the broker (routing keys, subjects, filter policies) instead of the client, once
   broker-mono has it.
