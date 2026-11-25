@@ -42,7 +42,7 @@ npm install @leyyo/i18n-webhook @leyyo/i18n @leyyo/core
 ```
 
 ```ts
-// The service: POST /leyyo/catalogs, /leyyo/resources, /leyyo/bundles under its context path.
+// The service: POST /leyyo/i18n/changes/catalogs, /leyyo/i18n/changes/resources, /leyyo/i18n/changes/bundles under its context path.
 import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
 textWebhookApi({
   auth: textWebhookAuth.apiKey(key), // required: the key the notifier sends

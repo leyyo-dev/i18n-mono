@@ -26,11 +26,14 @@ Each package needs only what its channel needs; the client depends on `@leyyo/co
 
 The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `txt` rule).
 
-### 1.1 The routes stay under `/leyyo/`
+### 1.1 The routes stay under `/leyyo/i18n/`
 
-The routes of the contract (`/leyyo/texts`, `/leyyo/text-bundles`, `/leyyo/text-catalogs`,
-`/leyyo/text-resources`) stay under `/leyyo/`, like the hooks (`/leyyo/hooks/...`): they are
-Leyyo's own operations, not the application's (the user, 2026-11-25). leyyo/server lets only a
+The routes of the contract stay under `/leyyo/i18n/`, the area of i18n below Leyyo's prefix, like
+the hooks (`/leyyo/hooks/...`): they are Leyyo's own operations, not the application's (the user,
+2026-11-25; leyyo rule `nam.5`). The text server serves `/leyyo/i18n/texts` (reads),
+`/leyyo/i18n/catalogs`, `/leyyo/i18n/bundles` and `/leyyo/i18n/resources` (writes); a service
+serves its webhook under `/leyyo/i18n/changes/` (section 5.5). Until 2026-11-25 they were
+`/leyyo/texts`, `/leyyo/text-*` and `/leyyo/{catalogs,resources,bundles}`. leyyo/server lets only a
 class whose FQN starts with `leyyo.` serve a path under `/leyyo/` (`reservedPath`,
 `leyyo.http.reserved-path`), so the text server can't mount these routes with a controller of its
 own. When the external text server is built, leyyo ships a thin controller for them here (FQN
@@ -80,18 +83,18 @@ variations in its cache; the text server applies them. `lang`, `language`, `name
 
 ## 4. Reads
 
-The read routes (`TextReadApi`, `/leyyo/texts`) take several names at once and give either every
+The read routes (`TextReadApi`, `/leyyo/i18n/texts`) take several names at once and give either every
 language or one:
 
-| Route                                           | Gives                                    |
-| ----------------------------------------------- | ---------------------------------------- |
-| `GET /leyyo/texts/bundles?names=a&names=b`      | `Record<Catalog, TextDoc>`               |
-| `GET /leyyo/texts/{language}/bundles?names=…`   | `Record<Catalog, TextPlain>`             |
-| `GET /leyyo/texts/catalogs?names=…`             | `Record<Catalog, TextDoc>`               |
-| `GET /leyyo/texts/{language}/catalogs?names=…`  | `Record<Catalog, TextPlain>`             |
-| `POST /leyyo/texts/resources/{entity}/pick`     | `Record<Resource, TextDoc>`, body `keys` |
-| `POST /leyyo/texts/{language}/resources/…/pick` | `Record<Resource, TextPlain>`            |
-| `GET /leyyo/texts/resources/{entity}`           | a page of `{ key, values: TextDoc }`     |
+| Route                                                | Gives                                    |
+| ---------------------------------------------------- | ---------------------------------------- |
+| `GET /leyyo/i18n/texts/bundles?names=a&names=b`      | `Record<Catalog, TextDoc>`               |
+| `GET /leyyo/i18n/texts/{language}/bundles?names=…`   | `Record<Catalog, TextPlain>`             |
+| `GET /leyyo/i18n/texts/catalogs?names=…`             | `Record<Catalog, TextDoc>`               |
+| `GET /leyyo/i18n/texts/{language}/catalogs?names=…`  | `Record<Catalog, TextPlain>`             |
+| `POST /leyyo/i18n/texts/resources/{entity}/pick`     | `Record<Resource, TextDoc>`, body `keys` |
+| `POST /leyyo/i18n/texts/{language}/resources/…/pick` | `Record<Resource, TextPlain>`            |
+| `GET /leyyo/i18n/texts/resources/{entity}`           | a page of `{ key, values: TextDoc }`     |
 
 - `TextDoc` is `Record<key, Record<LanguageCode, string>>`, as the server produced it for the
   variations of the read; `TextPlain` is `Record<key, string>` of one language.
@@ -186,10 +189,10 @@ sent once. The webhook fails closed (2026-11-14): `textWebhookApi({ auth })` doe
 notifier sends with `textHttpAuth.apiKey(key)`, compared in constant time), and a call it does not
 take is answered with 401 before its change is used:
 
-- `POST /leyyo/catalogs`, body `{ catalogs: Record<Catalog, TextDoc> }`
-- `POST /leyyo/resources`, body `{ entity, values: Record<Resource, TextDoc> }` (`server` mode
+- `POST /leyyo/i18n/changes/catalogs`, body `{ catalogs: Record<Catalog, TextDoc> }`
+- `POST /leyyo/i18n/changes/resources`, body `{ entity, values: Record<Resource, TextDoc> }` (`server` mode
   only)
-- `POST /leyyo/bundles`, body `{ bundle, catalogs }`
+- `POST /leyyo/i18n/changes/bundles`, body `{ bundle, catalogs }`
 
 ### 5.6 Authentication
 
@@ -234,7 +237,7 @@ of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `textLang
 - A read never fails on its language (path, query or header): a published one is itself (`tr-TR`
   is `tr`), else its alias, else the default.
 - A language taken out of `publishable` keeps its texts; reads stop giving them.
-- `GET /leyyo/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
+- `GET /leyyo/i18n/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
   language with it before a plain read, so `az` and `tr` share their cache.
 
 ## 7. Locales

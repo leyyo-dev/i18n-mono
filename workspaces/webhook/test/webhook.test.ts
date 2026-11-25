@@ -231,11 +231,15 @@ describe('security of the webhook', () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     const count = heard.length;
     const body = { catalogs: { 'company.p.Task#properties': { code: { en: 'Hacked' } } } };
-    assert.ok((await post('/leyyo/catalogs', body)) instanceof UnauthorizedError);
-    assert.ok((await post('/leyyo/catalogs', body, 'wrong')) instanceof UnauthorizedError);
+    assert.ok((await post('/leyyo/i18n/changes/catalogs', body)) instanceof UnauthorizedError);
     assert.ok(
-      (await post('/leyyo/bundles', { bundle: 'company.p.web', catalogs: [] })) instanceof
-        UnauthorizedError,
+      (await post('/leyyo/i18n/changes/catalogs', body, 'wrong')) instanceof UnauthorizedError,
+    );
+    assert.ok(
+      (await post('/leyyo/i18n/changes/bundles', {
+        bundle: 'company.p.web',
+        catalogs: [],
+      })) instanceof UnauthorizedError,
     );
     assert.equal(heard.length, count);
     assert.notDeepEqual(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
@@ -253,12 +257,13 @@ describe('security of the webhook', () => {
       { catalogs: null },
     ]) {
       assert.ok(
-        (await post('/leyyo/catalogs', body, 'secret')) instanceof UnprocessableContentError,
+        (await post('/leyyo/i18n/changes/catalogs', body, 'secret')) instanceof
+          UnprocessableContentError,
       );
     }
     assert.ok(
       (await post(
-        '/leyyo/resources',
+        '/leyyo/i18n/changes/resources',
         { entity: 'company.p.P', values: { '1': null } },
         'secret',
       )) instanceof UnprocessableContentError,
@@ -268,8 +273,10 @@ describe('security of the webhook', () => {
   });
   test('[i18n-t128] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
     for (const body of [{ catalogs: null }, { catalogs: 'x'.repeat(10_000) }, null]) {
-      assert.ok((await post('/leyyo/catalogs', body)) instanceof UnauthorizedError);
-      assert.ok((await post('/leyyo/resources', body, 'wrong')) instanceof UnauthorizedError);
+      assert.ok((await post('/leyyo/i18n/changes/catalogs', body)) instanceof UnauthorizedError);
+      assert.ok(
+        (await post('/leyyo/i18n/changes/resources', body, 'wrong')) instanceof UnauthorizedError,
+      );
     }
   });
 
@@ -279,7 +286,8 @@ describe('security of the webhook', () => {
       'leyyo.i18n.webhook.opened-twice',
     );
     assert.ok(
-      (await post('/leyyo/catalogs', { catalogs: {} }, 'wrong')) instanceof UnauthorizedError,
+      (await post('/leyyo/i18n/changes/catalogs', { catalogs: {} }, 'wrong')) instanceof
+        UnauthorizedError,
     );
   });
 });

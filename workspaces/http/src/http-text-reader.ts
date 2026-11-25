@@ -15,7 +15,7 @@ class HttpTextReader implements TextReader {
   }
 
   async languages(): Promise<TextLanguageMap> {
-    const path = '/leyyo/texts/languages';
+    const path = '/leyyo/i18n/texts/languages';
     const answer = await this._http().get<TextLanguageMap>(path, {
       headers: await textHttpAuth.resolve(this._options.headers),
     });
@@ -27,11 +27,11 @@ class HttpTextReader implements TextReader {
   }
 
   bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
-    return this._get('/leyyo/texts/bundles', names, variations);
+    return this._get('/leyyo/i18n/texts/bundles', names, variations);
   }
 
   catalogs(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
-    return this._get('/leyyo/texts/catalogs', names, variations);
+    return this._get('/leyyo/i18n/texts/catalogs', names, variations);
   }
 
   catalogTexts(
@@ -39,7 +39,11 @@ class HttpTextReader implements TextReader {
     language: string,
     variations: TextQuery,
   ): Promise<Record<string, TextPlain>> {
-    return this._get(`/leyyo/texts/${encodeURIComponent(language)}/catalogs`, names, variations);
+    return this._get(
+      `/leyyo/i18n/texts/${encodeURIComponent(language)}/catalogs`,
+      names,
+      variations,
+    );
   }
 
   resources(
@@ -48,7 +52,7 @@ class HttpTextReader implements TextReader {
     variations: TextQuery,
   ): Promise<Record<string, TextDoc>> {
     return this._pick(
-      `/leyyo/texts/resources/${encodeURIComponent(entity)}/pick`,
+      `/leyyo/i18n/texts/resources/${encodeURIComponent(entity)}/pick`,
       keys,
       variations,
     );
@@ -61,7 +65,7 @@ class HttpTextReader implements TextReader {
     variations: TextQuery,
   ): Promise<Record<string, TextPlain>> {
     return this._pick(
-      `/leyyo/texts/${encodeURIComponent(language)}/resources/${encodeURIComponent(entity)}/pick`,
+      `/leyyo/i18n/texts/${encodeURIComponent(language)}/resources/${encodeURIComponent(entity)}/pick`,
       keys,
       variations,
     );

@@ -52,7 +52,7 @@ class WebhookTextNotifier implements TextNotifier {
       }
     }
     if (Object.keys(wanted).length > 0) {
-      await this._post('/leyyo/catalogs', { catalogs: wanted });
+      await this._post('/leyyo/i18n/changes/catalogs', { catalogs: wanted });
     }
   }
 
@@ -62,7 +62,7 @@ class WebhookTextNotifier implements TextNotifier {
     }
     const entries = Object.entries(change.values);
     for (let start = 0; start < entries.length; start += CHUNK) {
-      await this._post('/leyyo/resources', {
+      await this._post('/leyyo/i18n/changes/resources', {
         entity: change.entity,
         values: Object.fromEntries(entries.slice(start, start + CHUNK)),
       });
@@ -71,7 +71,7 @@ class WebhookTextNotifier implements TextNotifier {
 
   async bundleChanged(change: TextBundleChange): Promise<void> {
     if ((this._options.bundles ?? []).includes(change.bundle)) {
-      await this._post('/leyyo/bundles', change);
+      await this._post('/leyyo/i18n/changes/bundles', change);
     }
   }
 

@@ -108,8 +108,8 @@ const webhookCheck = defineCheck({
 const TextWebhookCheck = webhookCheck.factory(() => webhookCheck.decorate());
 
 /**
- * Opens the webhook of a service (`TextChangeApi`: `POST /leyyo/catalogs`, `/leyyo/resources`,
- * `/leyyo/bundles` under the service's context path). Every call is checked by `auth` first, before
+ * Opens the webhook of a service (`TextChangeApi`: `POST /leyyo/i18n/changes/catalogs`, `/leyyo/i18n/changes/resources`,
+ * `/leyyo/i18n/changes/bundles` under the service's context path). Every call is checked by `auth` first, before
  * its body is read as input (401 when it does not take it), then its change by `textCheck` (422
  * when it breaks the model); then the change is applied to `textClient` (the local cache of this
  * pod and the shared one) and given to the handlers.

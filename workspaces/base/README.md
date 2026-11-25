@@ -75,13 +75,13 @@ Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-1
 
 | Contract          | Base path               | What it does                                               |
 | ----------------- | ----------------------- | ---------------------------------------------------------- |
-| `TextReadApi`     | `/leyyo/texts`          | bundles, catalogs, resources by key, a page, the languages |
-| `TextCatalogApi`  | `/leyyo/text-catalogs`  | lists, reads, writes and removes catalogs                  |
-| `TextBundleApi`   | `/leyyo/text-bundles`   | the same for bundles                                       |
-| `TextResourceApi` | `/leyyo/text-resources` | the same for the resources of an entity                    |
+| `TextReadApi`     | `/leyyo/i18n/texts`     | bundles, catalogs, resources by key, a page, the languages |
+| `TextCatalogApi`  | `/leyyo/i18n/catalogs`  | lists, reads, writes and removes catalogs                  |
+| `TextBundleApi`   | `/leyyo/i18n/bundles`   | the same for bundles                                       |
+| `TextResourceApi` | `/leyyo/i18n/resources` | the same for the resources of an entity                    |
 
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
-`offset`: `GET /leyyo/texts/tr/bundles/company.project.web?tenant=velo&device=mobile`.
+`offset`: `GET /leyyo/i18n/texts/tr/bundles/company.project.web?tenant=velo&device=mobile`.
 
 ## Request headers
 

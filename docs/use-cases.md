@@ -243,7 +243,7 @@ in an unknown or non-editable language is refused (`UnknownLanguageError`,
 
 - The default language always has a text: a write without it takes the first filled language.
 - A language taken out of `publishable` keeps its texts; reads just stop giving them.
-- The client resolves the language with `GET /leyyo/texts/languages` before a plain read, so `az`
+- The client resolves the language with `GET /leyyo/i18n/texts/languages` before a plain read, so `az`
   and `tr` share their cache.
 
 **i18n-u26**

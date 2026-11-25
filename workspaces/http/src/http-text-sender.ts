@@ -4,7 +4,7 @@ import { textHttpAuth, type TextResourcePut } from '@leyyo/i18n';
 import type { TextSender } from '@leyyo/i18n-client';
 import type { TextHttpOptions } from './text-http-options.ts';
 
-/** Writes resources with `PUT /leyyo/text-resources/{entity}/{key}` of the text server. */
+/** Writes resources with `PUT /leyyo/i18n/resources/{entity}/{key}` of the text server. */
 class HttpTextSender implements TextSender {
   private readonly _ref: HttpClient | string;
   private readonly _options: TextHttpOptions;
@@ -19,7 +19,7 @@ class HttpTextSender implements TextSender {
     this._client ??= this._ref instanceof HttpClient ? this._ref : httpClients.get(this._ref);
     const by = systemInfo.serviceName;
     await this._client.put(
-      `/leyyo/text-resources/${encodeURIComponent(resource.entity)}/${encodeURIComponent(resource.key)}`,
+      `/leyyo/i18n/resources/${encodeURIComponent(resource.entity)}/${encodeURIComponent(resource.key)}`,
       {
         values: resource.values,
         ...(by === undefined ? {} : { by }),

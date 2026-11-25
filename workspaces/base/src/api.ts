@@ -117,7 +117,7 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
  * left out of the answer. A service reads it through
  * `@leyyo/i18n-http`; the text server, an external service, serves it.
  */
-@HttpApi('/leyyo/texts')
+@HttpApi('/leyyo/i18n/texts')
 export class TextReadApi {
   /** The published languages, the default and the aliases, to resolve a language as the server does. */
   @Output(TextLanguageMapDto)
@@ -216,7 +216,7 @@ export class BundleChangeInput implements TextBundleChange {
  * `webhookTextNotifier`). Its prefix is the
  * application's; `textWebhookApi` refuses a call its `auth` does not take.
  */
-@HttpApi('/leyyo')
+@HttpApi('/leyyo/i18n/changes')
 export class TextChangeApi {
   /** Catalogs changed; a removed one is `{}`. */
   @Post('/catalogs')
@@ -257,7 +257,7 @@ export class PutBundleInput {
 }
 
 /** Keeps the bundles of a text server. */
-@HttpApi('/leyyo/text-bundles')
+@HttpApi('/leyyo/i18n/bundles')
 export class TextBundleApi {
   /** The bundles of the server, a page at a time (`limit`, `offset`), with their catalogs. */
   @Get()
@@ -317,7 +317,7 @@ export class PutCatalogInput {
 }
 
 /** Keeps the catalogs of a text server. */
-@HttpApi('/leyyo/text-catalogs')
+@HttpApi('/leyyo/i18n/catalogs')
 export class TextCatalogApi {
   /** The catalogs of the server, a page at a time (`limit`, `offset`), in every language. */
   @Get()
@@ -385,7 +385,7 @@ export class PutResourceInput {
 }
 
 /** Keeps the resources of a text server. */
-@HttpApi('/leyyo/text-resources')
+@HttpApi('/leyyo/i18n/resources')
 export class TextResourceApi {
   /** The resources of the entity, a page at a time (`limit`, `offset`), in every language. */
   @Get('/:entity')
