@@ -1,4 +1,5 @@
 import { ErrorDef, UnprocessableContentError } from '@leyyo/core';
+import { FQN } from '../namespace.ts';
 
 /**
  * A text written in a language that is not a code of ISO 639-1 (`foobar`); `path` names the
@@ -6,8 +7,7 @@ import { ErrorDef, UnprocessableContentError } from '@leyyo/core';
  * `@leyyo/i18n-locale`'s.
  * @see ISO 639-1
  */
-@ErrorDef({
+@ErrorDef(FQN, {
   message: 'The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}',
-  fqn: 'leyyo.i18n.UnknownLanguageError',
 })
 export class UnknownLanguageError extends UnprocessableContentError {}

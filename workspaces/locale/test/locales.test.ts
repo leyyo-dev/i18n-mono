@@ -21,12 +21,16 @@ import {
   packageAssets,
   provider,
   testResets,
+  defineNamespace,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
 import { texts } from '@leyyo/common-i18n';
 import { contract, Get, HttpApi } from '@leyyo/common-http';
 import { Controller, HTTP_REQUEST, httpServer, MemoryHttpProvider } from '@leyyo/server';
 import { locales } from '@leyyo/i18n-locale';
+
+/** The FQN prefix of the errors of this test file. */
+const FQN = defineNamespace('velo.shop');
 
 /** The developer error a call throws, for its key and params. */
 const thrown = (work: () => unknown): DeveloperError => testTool.errorOf(work) as DeveloperError;
@@ -337,7 +341,7 @@ describe('texts per locale', () => {
 
 const source = envSource({ env: {} });
 
-@ErrorDef({ message: 'Order {{orderId}} is locked', fqn: 'velo.shop.OrderLockedError' })
+@ErrorDef(FQN, { message: 'Order {{orderId}} is locked' })
 class OrderLockedError extends ConflictError {}
 
 /** The language a call reached, as the order route answers it. */

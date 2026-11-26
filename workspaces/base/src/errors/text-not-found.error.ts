@@ -1,8 +1,8 @@
 import { ErrorDef, NotFoundError } from '@leyyo/core';
+import { FQN } from '../namespace.ts';
 
 /** A catalog, a bundle or a resource that does not exist; `kind` says which. */
-@ErrorDef({
+@ErrorDef(FQN, {
   message: 'The text {{kind}} {{name}} does not exist',
-  fqn: 'leyyo.i18n.TextNotFoundError',
 })
 export class TextNotFoundError extends NotFoundError {}
