@@ -378,6 +378,20 @@ class LocalesImpl implements Locales {
    * @throws {DeveloperError} `leyyo.i18n.invalid-locale` for a tag without a private-use part.
    * @see BCP 47
    */
+  /**
+   * A custom tag for a standard one that was meant as a name: the language and a region right
+   * after it stay, the other parts become the private-use part, as they were likely meant as one
+   * name (`en-Velo-partner` → `en-x-velo-partner`, `tr-TR-ist` → `tr-TR-x-ist`); with nothing
+   * else, a placeholder name (`pt-BR` → `pt-BR-x-name`).
+   */
+  private _customOf(canonical: string): string {
+    const [language = canonical, ...rest] = canonical.split('-');
+    const isRegion = /^([A-Za-z]{2}|\d{3})$/.test(rest[0] ?? '');
+    const head = isRegion ? `${language}-${rest[0] ?? ''}` : language;
+    const tail = isRegion ? rest.slice(1) : rest;
+    return `${head}-x-${tail.length === 0 ? 'name' : tail.join('-').toLowerCase()}`;
+  }
+
   private _custom(tag: string): string {
     const canonical = this._parse(tag);
     if (canonical?.includes(PRIVATE_USE) === true) {
@@ -394,7 +408,7 @@ class LocalesImpl implements Locales {
         hint: 'Standard BCP 47 tags (pt-BR, zh-Hant) are taken without registering; anything else is a custom locale, written with a private-use part after -x-, so no standard tag can ever mean it.',
         fix:
           canonical !== undefined
-            ? `Use '${canonical}' without registering it, or register a custom locale: locales.register('${canonical}-x-name').`
+            ? `Use '${canonical}' without registering it, or register a custom locale: locales.register('${this._customOf(canonical)}').`
             : suggested !== undefined
               ? `Register it as '${suggested}' and keep '${tag}' as an alias: locales.register('${suggested}', { aliases: ['${tag}'] }).`
               : `Write it as a language and a private-use part: locales.register('en-x-name').`,

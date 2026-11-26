@@ -90,6 +90,14 @@ describe('custom locales', () => {
     );
   });
 
+  test('[i18n-t138] a standard tag registered as a name gets a custom tag of the same words', () => {
+    const fixOf = (tag: string): string =>
+      String(thrown(() => locales.register(tag)).params['fix']);
+    assert.ok(fixOf('en-Velo-Partner').includes("locales.register('en-x-velo-partner')"));
+    assert.ok(fixOf('pt-BR').includes("locales.register('pt-BR-x-name')"));
+    assert.ok(fixOf('de-AT-1996').includes("locales.register('de-AT-x-1996')"));
+  });
+
   test('[i18n-t87] a name is registered once, in any spelling', () => {
     locales.register('en-x-foo-bar', { aliases: ['en-Foo-Bar'] });
     for (const spelling of ['en-x-foo-bar', 'EN-X-FOO-BAR', 'en_x_foo_bar']) {
