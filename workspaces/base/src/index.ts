@@ -2,10 +2,8 @@ import './guard.ts';
 import './literals.ts';
 
 export {
-  BundleChangeInput,
   BundlePath,
   CatalogPath,
-  CatalogsChangeInput,
   EntityResourcesQuery,
   LanguageNamesQuery,
   NamesQuery,
@@ -16,11 +14,11 @@ export {
   PutResourceInput,
   ResourceDocsQuery,
   ResourcePath,
-  ResourcesChangeInput,
   ResourceTextsQuery,
   TextBundleApi,
   TextCatalogApi,
   TextChangeApi,
+  TextChangeNoticeInput,
   TextReadApi,
   TextResourceApi,
 } from './api.ts';

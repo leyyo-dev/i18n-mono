@@ -15,16 +15,13 @@ import {
 } from '@leyyo/common-http';
 import type {
   TextBundle,
-  TextBundleChange,
   TextCatalog,
-  TextCatalogsChange,
   TextDoc,
   TextLanguageMap,
   TextPlain,
   TextResource,
   TextResourceDoc,
   TextResourcePlain,
-  TextResourcesChange,
   TextValue,
 } from './types.ts';
 import type { TextCatalogType } from './text-catalog-type.ts';
@@ -193,52 +190,31 @@ export class TextReadApi {
   }
 }
 
-/** Catalogs that changed; the receiver checks them with `textCheck.catalogsChange`. */
-export class CatalogsChangeInput implements TextCatalogsChange {
-  @Body() @Field('unknown') catalogs!: Record<string, TextDoc>;
-}
-
-/** Resources of an entity that changed; the receiver checks them with `textCheck.resourcesChange`. */
-export class ResourcesChangeInput implements TextResourcesChange {
-  @Body() @Field('leyyo.core.PlainText') entity!: string;
-  @Body() @Field('unknown') values!: Record<string, TextDoc>;
-}
-
-/** A bundle that changed. */
-export class BundleChangeInput implements TextBundleChange {
-  @Body() @Field('leyyo.core.PlainText') bundle!: string;
-  @Body() @Field('List<leyyo.core.PlainText>') catalogs!: string[];
+/**
+ * A notice of a change, as `@leyyo/webhook` sends it (the Standard Webhooks body): its `type`
+ * (`i18n.catalogs-changed`, `i18n.resources-changed`, `i18n.bundle-changed`), when it was made, and
+ * what changed by name in `data`; `@leyyo/i18n-webhook` checks `data` by its type.
+ */
+export class TextChangeNoticeInput {
+  @Body() @Field('leyyo.core.PlainText') type!: string;
+  @Body() @Field('leyyo.core.PlainText') timestamp!: string;
+  @Body() @Field('unknown') data!: unknown;
 }
 
 /**
- * The webhook of a service: a text server calls it with what changed (`@leyyo/i18n-webhook` serves
- * it with `textWebhookApi`, and `@leyyo/i18n-webhook/notifier` sends to it with
- * `webhookTextNotifier`). Its prefix is the
- * application's; `textWebhookApi` refuses a call its `auth` does not take.
+ * The webhook of a service: a text server tells it what changed, by name, through `@leyyo/webhook`
+ * (`webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`), and the service clears those texts so
+ * they are read again (`textWebhookApi` of `@leyyo/i18n-webhook`). Its prefix is the
+ * application's; a call without a valid signature never reaches it.
  */
-@HttpApi('/leyyo/i18n/changes')
+@HttpApi('/leyyo/i18n')
 export class TextChangeApi {
-  /** Catalogs changed; a removed one is `{}`. */
-  @Post('/catalogs')
-  @Input(CatalogsChangeInput)
+  /** Something changed; an unknown `type` is taken and ignored, so a newer server never fails it. */
+  @Post('/changes')
+  @Input(TextChangeNoticeInput)
   @Output('undefined')
-  catalogs(input: CatalogsChangeInput): Promise<void> {
-    return contract(input);
-  }
-
-  /** Resources of an entity changed (the `server` mode only); a removed one is `{}`. */
-  @Post('/resources')
-  @Input(ResourcesChangeInput)
-  @Output('undefined')
-  resources(input: ResourcesChangeInput): Promise<void> {
-    return contract(input);
-  }
-
-  /** A bundle changed: its catalogs now. */
-  @Post('/bundles')
-  @Input(BundleChangeInput)
-  @Output('undefined')
-  bundles(input: BundleChangeInput): Promise<void> {
+  @Status(204)
+  changes(input: TextChangeNoticeInput): Promise<void> {
     return contract(input);
   }
 }

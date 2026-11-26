@@ -77,6 +77,17 @@ export interface TextSourceOptions {
   readonly isLive?: boolean;
 }
 
+/**
+ * What `textClient.forget` clears, by name: catalogs, bundles, or resources of an entity. A
+ * webhook of `@leyyo/i18n-webhook` carries only these names; the texts are read again from the
+ * server when they are next used.
+ */
+export interface TextForget {
+  readonly catalogs?: readonly string[];
+  readonly bundles?: readonly string[];
+  readonly resources?: { readonly entity: string; readonly keys: readonly string[] };
+}
+
 /** The parts of an entity's texts by their catalog suffix, as the `txt` rule names them. */
 const ENTITY_PARTS: Readonly<Record<string, string>> = {
   meta: 'meta',
@@ -184,6 +195,13 @@ export interface TextClient {
    * @throws {InvalidTextError} when the change breaks the model (`textCheck.bundleChange`).
    */
   applyBundle(change: TextBundleChange): Promise<void>;
+  /**
+   * Clears what changed, by name, from the local cache and the shared one, so the next read takes
+   * the texts from the server; then calls the `onChange` listeners with the catalogs and bundles.
+   * Nothing is applied from the change itself, so a late or repeated notice never brings back
+   * older texts.
+   */
+  forget(change: TextForget): Promise<void>;
   /** The catalogs of a bundle, read once and kept; empty for a bundle that does not exist. */
   bundleCatalogs(bundle: string): Promise<readonly string[]>;
   /** Forgets the setup and the local cache. Only for tests. */
@@ -416,6 +434,22 @@ class TextClientImpl implements TextClient {
       ],
     ]);
     await this._changed([change.bundle]);
+  }
+
+  async forget(change: TextForget): Promise<void> {
+    const catalogs = change.catalogs ?? [];
+    const bundles = change.bundles ?? [];
+    const resources = change.resources;
+    const cache = await this._caches();
+    await cache.clear([
+      ...catalogs.map((n) => keyOf('catalog', n)),
+      ...bundles.map((b) => keyOf('bundle', b)),
+      ...(resources?.keys ?? []).map((k) => keyOf('resource', resources?.entity ?? '', k)),
+    ]);
+    const names = [...catalogs, ...bundles];
+    if (names.length > 0) {
+      await this._changed(names);
+    }
   }
 
   async bundleCatalogs(bundle: string): Promise<readonly string[]> {

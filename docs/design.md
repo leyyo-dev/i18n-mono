@@ -182,17 +182,31 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 
 ### 5.5 Webhook
 
-The service mounts these routes; the server calls them for what it is told the service wants
-(the prefix is the application's). A catalog the service wants both alone and through a bundle is
-sent once. The webhook fails closed (2026-11-14): `textWebhookApi({ auth })` does not open without
-`auth`, a check of the request headers (`textWebhookAuth.apiKey(key)` takes the key that the
-notifier sends with `textHttpAuth.apiKey(key)`, compared in constant time), and a call it does not
-take is answered with 401 before its change is used:
+The webhook runs on `@leyyo/webhook` (the user, 2026-11-26): the text server emits a message per
+change (`webhookTextNotifier({ owner, ... })`), which `@leyyo/webhook` keeps, signs (Standard
+Webhooks) and tries again until the service answers; the service mounts one route,
+`POST /leyyo/i18n/changes` (`TextChangeApi`, the prefix is the application's), checked by
+`@VerifyWebhook` of `@leyyo/webhook-receiver` with the secret of its endpoint at the text server.
 
-- `POST /leyyo/i18n/changes/catalogs`, body `{ catalogs: Record<Catalog, TextDoc> }`
-- `POST /leyyo/i18n/changes/resources`, body `{ entity, values: Record<Resource, TextDoc> }` (`server` mode
-  only)
-- `POST /leyyo/i18n/changes/bundles`, body `{ bundle, catalogs }`
+A notice names what changed and carries no texts (the user, 2026-11-26): `@leyyo/webhook` keeps no
+order (a retried message may come after a later one) and caps a body at 256 KB, and a `TextDoc` has
+no revision, so a late full catalog could overwrite a newer one. The service clears the named texts
+(`textClient.forget`) and reads them again from the server when they are next used; a late or
+repeated notice clears again and never brings back older texts.
+
+| Type                     | `data`                       | Clears                                                      |
+| ------------------------ | ---------------------------- | ----------------------------------------------------------- |
+| `i18n.catalogs-changed`  | `{ catalogs: string[] }`     | the catalogs                                                |
+| `i18n.resources-changed` | `{ entity, keys: string[] }` | the resources (`server` mode), at most 1,000 keys a message |
+| `i18n.bundle-changed`    | `{ bundle }`                 | the list of the bundle's catalogs                           |
+
+- A catalog the service wants both alone and through a bundle is named once.
+- The webhook fails closed: `textWebhookApi({ secrets })` does not open without `secrets`, a call
+  without a valid signature is answered with 401 before its body is read, and a notice whose data
+  breaks the model with 422. A notice of a type it does not know is taken (204) and ignored, so a
+  newer server never fails it. A notice repeated with its `webhook-id` runs once.
+- Until 2026-11-26 the server called three routes with the full texts and an API key, without
+  retries.
 
 ### 5.6 Authentication
 
@@ -200,13 +214,14 @@ A JWT of a call comes from `tokenProvider` of the `HttpClient` (made for every r
 headers (an API key in `Api-Key`, a signature) from the `headers` option of a channel. The
 `HttpClient` alone writes `Authorization` and the correlation header, the channel alone
 `Content-Type`, `Content-Length` and `Host`; they are refused elsewhere. The webhook checks its
-key in a check of the `request` stage, before the body is read as input, so a caller without it
-never gets a 422 that shows the shape of a change (2026-11-15).
+signature before the body is read as input (`@VerifyWebhook` wraps the whole call), so a caller
+without it never gets a 422 that shows the shape of a change (2026-11-15, signatures 2026-11-26).
 
 A webhook reaches one pod. It clears the shared cache and the local cache of that pod; a shared
 cache alone does not reach the local caches of the other pods, which keep the old texts until they
 expire (10 minutes, 5 for a missing text). Every pod clears at once only through the hub: the
-service relays the change on the text topics (`brokerTextNotifier` in the handlers of the webhook)
+service relays the change on the text topics (`brokerTextNotifier` in `onChange` of the webhook,
+with the texts read again)
 or the text server publishes on a broker; the hub of `@leyyo/core` only hears topics, so the
 webhook cannot publish by itself (2026-11-15).
 

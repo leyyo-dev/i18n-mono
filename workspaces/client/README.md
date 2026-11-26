@@ -73,8 +73,12 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
   load: `I18N_CLIENT_MAX_LOCAL_ENTRIES` (50,000), `I18N_CLIENT_FOUND_TTL_SECONDS` (600),
   `I18N_CLIENT_MISSING_TTL_SECONDS` (300) and `I18N_CLIENT_LANGUAGES_TTL_MS` (600,000: how long
   the server's languages are kept).
-- A change (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker or a webhook) is
+- A change with its texts (`applyCatalogs`, `applyResources`, `applyBundle`, called by a broker) is
   kept as the read without variations and clears the other variations and languages of it.
+- A change by name (`forget({ catalogs, bundles, resources })`, called by the webhook of
+  `@leyyo/i18n-webhook`) only clears, in the local and the shared cache; the texts are read again
+  from the server when they are next used, so a late notice never brings back older texts. The
+  `onChange` listeners hear the catalogs and bundles.
 - `source(...)` puts every catalog under the root the leyyo `txt` rule gives it:
   `company.project#errors` is `company.project.error` (a text per error class, so `errorTexts`
   writes errors with the text server's texts), an entity's `#meta`, `#properties` and `#actions`

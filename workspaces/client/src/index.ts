@@ -15,5 +15,6 @@ export {
   textClient,
   type TextClient,
   type TextClientOptions,
+  type TextForget,
   type TextSourceOptions,
 } from './text-client.ts';

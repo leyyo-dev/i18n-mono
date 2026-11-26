@@ -1,19 +1,17 @@
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
+import { randomBytes } from 'node:crypto';
 import {
   config,
   DeveloperError,
-  envSource,
   Fqn,
-  UnauthorizedError,
-  UnprocessableContentError,
   provider,
   testResets,
   type HandlerContext,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
-import { HttpClient, httpClients } from '@leyyo/http';
-import { FetchProvider } from '@leyyo/http-fetch';
+import { HttpClient } from '@leyyo/http';
+import { MemoryHttpClientProvider, type MemoryHttpClientHandler } from '@leyyo/http/testing';
 import {
   textCheck,
   TextReadApi,
@@ -23,22 +21,29 @@ import {
   type NamesQuery,
   type PickTextsInput,
   type PutResourceInput,
-  type TextCatalogsChange,
   type TextDoc,
   type TextLanguageMap,
   type TextPlain,
   type TextResource,
-  textHttpAuth,
 } from '@leyyo/i18n';
 import { textClient } from '@leyyo/i18n-client';
 import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
-import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
+import { textWebhookApi, TEXT_CHANGE_TYPES, type TextChangeNotice } from '@leyyo/i18n-webhook';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
+import { dataProtection, keyRing } from '@leyyo/protect';
+import { MemoryKeyStore } from '@leyyo/protect/testing';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
+import { webhookEndpoints, webhooks } from '@leyyo/webhook';
+import { memoryWebhookStore } from '@leyyo/webhook/testing';
+import { webhookSignature } from '@leyyo/webhook-signature';
 
-const source = envSource({ env: {} });
-const heard: TextCatalogsChange[] = [];
+/** Where the text server believes the service is; the test sends it to the local server. */
+const SERVICE = 'https://orders.example.com';
+const heard: TextChangeNotice[] = [];
+/** The secret of the service's endpoint at the text server, once it is registered. */
+let secret = '';
+let base = '';
 
 // Routes under /leyyo/ need an FQN in Leyyo's scope.
 // The texts of a small text server, as it produced them; `tenant=acme` gets its own wording.
@@ -135,59 +140,117 @@ class ResourceController extends TextResourceApi {
   }
 }
 
-// One process plays both: a text server and a service with its webhook.
+/** Every request of the HTTP clients, sent to the local server: the reader and the webhooks. */
+const forward: MemoryHttpClientHandler = async (request) => {
+  const body = request.body instanceof Uint8Array ? request.body : undefined;
+  const response = await fetch(request.url.replace(SERVICE, base), {
+    method: request.method,
+    headers: request.headers,
+    ...(body === undefined ? {} : { body }),
+  });
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: new Uint8Array(await response.arrayBuffer()),
+  };
+};
+
+/** Posts a notice to the webhook, signed with `secrets` under `id`, or unsigned. */
+const notify = (
+  body: unknown,
+  options: { readonly id?: string; readonly secrets?: readonly string[] } = {},
+): Promise<Response> => {
+  const text = JSON.stringify(body);
+  const headers =
+    options.secrets === undefined
+      ? {}
+      : {
+          ...webhookSignature.sign({
+            id: options.id ?? `msg_${String(Math.random())}`,
+            body: text,
+            secrets: options.secrets,
+          }),
+        };
+  return fetch(`${base}/leyyo/i18n/changes`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: text,
+  });
+};
+
+/** A notice as `@leyyo/webhook` sends it. */
+const notice = (type: string, data: unknown): unknown => ({
+  type,
+  timestamp: new Date().toISOString(),
+  data,
+});
+
+// One process plays both: a text server that emits webhooks and a service with its webhook.
 beforeAll(async () => {
-  config.load({ sources: [source] });
-  FetchProvider.create().client({ timeoutMs: 5_000 }).attach();
+  config.$testReset();
+  config.load({
+    sources: [testTool.source({ PROTECT_MASTER_KEYS: randomBytes(32).toString('base64') })],
+  });
+  dataProtection.configure({ store: new MemoryKeyStore() });
+  await keyRing.refresh();
+  webhooks.use(memoryWebhookStore());
+  MemoryHttpClientProvider.create().client({ timeoutMs: 5_000 }).handle(forward).attach();
   const server = NodeHttpProvider.create().http({ port: 0, host: '127.0.0.1' }).attach();
   httpServer.mount({
     controllers: [
       ReadController,
       ResourceController,
       textWebhookApi({
-        auth: textWebhookAuth.apiKey('secret'),
-        onCatalogs: (change) => {
+        secrets: () => [secret],
+        onChange: (change) => {
           heard.push(change);
         },
       }),
     ],
   });
   const address = await server.listen();
-  const base = `http://127.0.0.1:${String(address.port)}`;
+  base = `http://127.0.0.1:${String(address.port)}`;
   new HttpClient({ name: 'texts', baseUrl: base }).attach();
-  new HttpClient({ name: 'orders', baseUrl: base }).attach();
+  const created = await webhookEndpoints.create({
+    owner: 'orders',
+    url: `${SERVICE}/leyyo/i18n/changes`,
+    types: ['i18n.*'],
+  });
+  secret = created.secret;
 });
 
 afterAll(async () => {
   await httpServer.close();
   httpServer.$testReset();
+  webhooks.$testReset();
   provider.$testClear('http-server');
   provider.$testClear('http-client');
   await testResets.$testRun();
+  config.$testReset();
 });
 
 describe('over HTTP', () => {
-  test('[i18n-t123] the reader sends the variations; the webhook keeps the client current', async () => {
+  test('[i18n-t132] the text server names the change through @leyyo/webhook; the service reads the texts again', async () => {
     textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
     testMatch.same(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] }), {
       'company.p.Task#properties': { code: 'İş no' },
     });
-    testMatch.same(await textClient.bundleValues(['company.p.web'], {}), {
-      'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
+    testMatch.same(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
+      'company.p.Task#properties': { code: 'Task no' },
     });
-    // The text server changes the catalog and calls the webhook of the service.
-    const notifier = webhookTextNotifier({
-      client: 'orders',
-      bundles: ['company.p.web'],
-      headers: textHttpAuth.apiKey(() => 'secret'),
-    });
+    // The text server changes the catalog and tells the service, by name only.
+    const notifier = webhookTextNotifier({ owner: 'orders', bundles: ['company.p.web'] });
     const changed = { code: { tr: 'Kod', en: 'Code' } };
     catalogs.set('company.p.Task#properties', changed);
     await notifier.catalogsChanged({
-      catalogs: { 'company.p.Task#properties': changed, 'company.other': {} },
+      catalogs: { 'company.p.Task#properties': changed, 'company.other.Thing': {} },
       bundles: { 'company.p.Task#properties': ['company.p.web'] },
     });
-    testMatch.same(heard.at(-1), { catalogs: { 'company.p.Task#properties': changed } });
+    await webhooks.runDue(new Date());
+    const { items } = await webhooks.listDeliveries({ owner: 'orders' });
+    assert.equal(items.length, 1);
+    assert.equal(items[0]?.status, 'succeeded');
+    testMatch.same(heard.at(-1), { kind: 'catalogs', catalogs: ['company.p.Task#properties'] });
     testMatch.same(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
       'company.p.Task#properties': { code: 'Code' },
     });
@@ -208,86 +271,86 @@ describe('over HTTP', () => {
       { '3425678|03': { name: 'Bmw 316 XU' } },
     );
   });
+
+  test('[i18n-t133] resource and bundle notices clear by name; a notice of an unknown type is taken and ignored', async () => {
+    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
+    resources.set('company.p.Product 7', { name: { tr: 'Eski' } });
+    testMatch.same(await textClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
+      '7': { name: 'Eski' },
+    });
+    resources.set('company.p.Product 7', { name: { tr: 'Yeni' } });
+    const sent = await notify(
+      notice(TEXT_CHANGE_TYPES.resources, { entity: 'company.p.Product', keys: ['7'] }),
+      { secrets: [secret] },
+    );
+    assert.equal(sent.status, 204);
+    testMatch.same(await textClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
+      '7': { name: 'Yeni' },
+    });
+    assert.equal(
+      (
+        await notify(notice(TEXT_CHANGE_TYPES.bundle, { bundle: 'company.p.web' }), {
+          secrets: [secret],
+        })
+      ).status,
+      204,
+    );
+    testMatch.same(heard.at(-1), { kind: 'bundle', bundle: 'company.p.web' });
+    const count = heard.length;
+    assert.equal(
+      (await notify(notice('i18n.languages-changed', {}), { secrets: [secret] })).status,
+      204,
+    );
+    assert.equal(heard.length, count);
+  });
 });
 
 describe('security of the webhook', () => {
-  const post = (path: string, body: unknown, key?: string): Promise<unknown> =>
-    testTool.rejectionOf(
-      httpClients
-        .get('orders')
-        .post(path, body, { headers: key === undefined ? {} : { 'Api-Key': key } }),
-    );
-
-  test('[i18n-t125] the webhook does not open without auth, nor with an empty key', () => {
+  test('[i18n-t134] the webhook does not open without secrets; a second one never replaces the first', () => {
     assert.throws(
       () => textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
       DeveloperError,
     );
-    assert.throws(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0]), DeveloperError);
-    assert.throws(() => textWebhookAuth.apiKey(''), DeveloperError);
-  });
-
-  test('[i18n-t126] a call without the key or with another one is refused with 401', async () => {
-    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
-    const count = heard.length;
-    const body = { catalogs: { 'company.p.Task#properties': { code: { en: 'Hacked' } } } };
-    assert.ok((await post('/leyyo/i18n/changes/catalogs', body)) instanceof UnauthorizedError);
-    assert.ok(
-      (await post('/leyyo/i18n/changes/catalogs', body, 'wrong')) instanceof UnauthorizedError,
-    );
-    assert.ok(
-      (await post('/leyyo/i18n/changes/bundles', {
-        bundle: 'company.p.web',
-        catalogs: [],
-      })) instanceof UnauthorizedError,
-    );
-    assert.equal(heard.length, count);
-    assert.notDeepEqual(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
-      'company.p.Task#properties': { code: 'Hacked' },
-    });
-  });
-
-  test('[i18n-t127] a malformed change is refused with 422 and never reaches the prototype', async () => {
-    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
-    const count = heard.length;
-    const polluted = JSON.parse('{"k":{"__proto__":"x"}}') as unknown;
-    for (const body of [
-      { catalogs: { 'company.p.Polluted': polluted } },
-      { catalogs: { 'company.p.Task#properties': null } },
-      { catalogs: null },
-    ]) {
-      assert.ok(
-        (await post('/leyyo/i18n/changes/catalogs', body, 'secret')) instanceof
-          UnprocessableContentError,
-      );
-    }
-    assert.ok(
-      (await post(
-        '/leyyo/i18n/changes/resources',
-        { entity: 'company.p.P', values: { '1': null } },
-        'secret',
-      )) instanceof UnprocessableContentError,
-    );
-    assert.equal(heard.length, count);
-    assert.equal(({} as Record<string, unknown>)['company.p.Polluted'], undefined);
-  });
-  test('[i18n-t128] the key is checked before the body: a malformed body without it is 401, never 422', async () => {
-    for (const body of [{ catalogs: null }, { catalogs: 'x'.repeat(10_000) }, null]) {
-      assert.ok((await post('/leyyo/i18n/changes/catalogs', body)) instanceof UnauthorizedError);
-      assert.ok(
-        (await post('/leyyo/i18n/changes/resources', body, 'wrong')) instanceof UnauthorizedError,
-      );
-    }
-  });
-
-  test('[i18n-t129] a second textWebhookApi never replaces the auth of the first', async () => {
     assert.equal(
-      testTool.codeOf(() => textWebhookApi({ auth: () => true })),
+      testTool.codeOf(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0])),
+      'leyyo.i18n.webhook.no-secrets',
+    );
+    assert.equal(
+      testTool.codeOf(() => textWebhookApi({ secrets: ['whsec_other'] })),
       'leyyo.i18n.webhook.opened-twice',
     );
-    assert.ok(
-      (await post('/leyyo/i18n/changes/catalogs', { catalogs: {} }, 'wrong')) instanceof
-        UnauthorizedError,
+  });
+
+  test('[i18n-t135] a notice without a valid signature is refused with 401 before its body is read', async () => {
+    const count = heard.length;
+    const body = notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
+    assert.equal((await notify(body)).status, 401);
+    assert.equal((await notify(body, { secrets: [webhookSignature.createSecret()] })).status, 401);
+    assert.equal(
+      (await notify({ type: null }, { secrets: [webhookSignature.createSecret()] })).status,
+      401,
     );
+    assert.equal(heard.length, count);
+  });
+
+  test('[i18n-t136] a signed notice with malformed data is refused with 422 and clears nothing', async () => {
+    const count = heard.length;
+    for (const body of [
+      notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: 'x' }),
+      notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['not a name'] }),
+      notice(TEXT_CHANGE_TYPES.resources, { entity: '', keys: ['1'] }),
+      notice(TEXT_CHANGE_TYPES.bundle, null),
+    ]) {
+      assert.equal((await notify(body, { secrets: [secret] })).status, 422, JSON.stringify(body));
+    }
+    assert.equal(heard.length, count);
+  });
+
+  test('[i18n-t137] a notice repeated with its webhook-id runs once', async () => {
+    const count = heard.length;
+    const body = notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
+    assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
+    assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
+    assert.equal(heard.length, count + 1);
   });
 });

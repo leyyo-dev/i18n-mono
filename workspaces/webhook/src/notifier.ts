@@ -1,58 +1,49 @@
 import './guard.ts';
-import { HttpClient, httpClients } from '@leyyo/http';
-import {
-  textHttpAuth,
-  type TextBundleChange,
-  type TextCatalogsChange,
-  type TextDoc,
-  type TextHttpHeaders,
-  type TextNotifier,
-  type TextResourcesChange,
+import { webhooks } from '@leyyo/webhook';
+import type {
+  TextBundleChange,
+  TextCatalogsChange,
+  TextNotifier,
+  TextResourcesChange,
 } from '@leyyo/i18n';
+import { TEXT_CHANGE_TYPES } from './notice.ts';
 
-/** Resources per call. */
-const CHUNK = 100;
+/** Resource keys per message. */
+const CHUNK = 1000;
 
-/** What a service wants to hear; nothing of a kind not given. */
+/** Whose endpoints hear the changes, and what they want; nothing of a kind not given. */
 export interface WebhookTextOptions {
-  /** The `HttpClient` of `@leyyo/http` whose `baseUrl` is the service's webhook prefix, or its name. */
-  readonly client: HttpClient | string;
+  /** The owner of the endpoints in `@leyyo/webhook` that get the changes: the service. */
+  readonly owner: string;
+  /** Only these endpoints of the owner; every endpoint of it that takes the type without it. */
+  readonly endpointIds?: readonly string[];
   /** Catalogs it wants, by name. */
   readonly catalogs?: readonly string[];
   /** Bundles it wants: their changes, and the changes of their catalogs. */
   readonly bundles?: readonly string[];
   /** Entities whose resources it wants (a service in the `server` mode). */
   readonly entities?: readonly string[];
-  /**
-   * Headers of every call (an API key: `textHttpAuth.apiKey(key)`); a JWT comes from the
-   * client's `tokenProvider`.
-   */
-  readonly headers?: TextHttpHeaders;
 }
 
-/** Calls the webhook of one service with the changes it wants. */
+/** Emits the changes one service wants, by name, as messages of `@leyyo/webhook`. */
 class WebhookTextNotifier implements TextNotifier {
   readonly name: string;
   private readonly _options: WebhookTextOptions;
-  private _client: HttpClient | undefined;
 
   constructor(options: WebhookTextOptions) {
     this._options = options;
-    this.name = `webhook:${typeof options.client === 'string' ? options.client : options.client.name}`;
+    this.name = `webhook:${options.owner}`;
   }
 
   async catalogsChanged(change: TextCatalogsChange): Promise<void> {
     const catalogs = new Set(this._options.catalogs ?? []);
     const bundles = new Set(this._options.bundles ?? []);
-    const wanted: Record<string, TextDoc> = {};
-    for (const [name, doc] of Object.entries(change.catalogs)) {
-      // A catalog wanted alone and through a bundle is sent once.
-      if (catalogs.has(name) || (change.bundles?.[name] ?? []).some((b) => bundles.has(b))) {
-        wanted[name] = doc;
-      }
-    }
-    if (Object.keys(wanted).length > 0) {
-      await this._post('/leyyo/i18n/changes/catalogs', { catalogs: wanted });
+    // A catalog wanted alone and through a bundle is named once.
+    const wanted = Object.keys(change.catalogs).filter(
+      (name) => catalogs.has(name) || (change.bundles?.[name] ?? []).some((b) => bundles.has(b)),
+    );
+    if (wanted.length > 0) {
+      await this._emit(TEXT_CHANGE_TYPES.catalogs, { catalogs: wanted });
     }
   }
 
@@ -60,39 +51,38 @@ class WebhookTextNotifier implements TextNotifier {
     if (!(this._options.entities ?? []).includes(change.entity)) {
       return;
     }
-    const entries = Object.entries(change.values);
-    for (let start = 0; start < entries.length; start += CHUNK) {
-      await this._post('/leyyo/i18n/changes/resources', {
+    const keys = Object.keys(change.values);
+    for (let start = 0; start < keys.length; start += CHUNK) {
+      await this._emit(TEXT_CHANGE_TYPES.resources, {
         entity: change.entity,
-        values: Object.fromEntries(entries.slice(start, start + CHUNK)),
+        keys: keys.slice(start, start + CHUNK),
       });
     }
   }
 
   async bundleChanged(change: TextBundleChange): Promise<void> {
     if ((this._options.bundles ?? []).includes(change.bundle)) {
-      await this._post('/leyyo/i18n/changes/bundles', change);
+      await this._emit(TEXT_CHANGE_TYPES.bundle, { bundle: change.bundle });
     }
   }
 
-  private async _post(path: string, body: unknown): Promise<void> {
-    await this._get().post(path, body, {
-      headers: await textHttpAuth.resolve(this._options.headers),
+  private async _emit(type: string, data: unknown): Promise<void> {
+    const { owner, endpointIds } = this._options;
+    await webhooks.emit({
+      owner,
+      type,
+      data,
+      ...(endpointIds === undefined ? {} : { endpointIds }),
     });
-  }
-
-  private _get(): HttpClient {
-    const ref = this._options.client;
-    this._client ??= ref instanceof HttpClient ? ref : httpClients.get(ref);
-    return this._client;
   }
 }
 
 /**
- * A notifier of the text server that calls the webhook of a service (`textWebhookApi` there) with
- * the changes it wants: `server.notify(webhookTextNotifier({ client: 'orders', bundles: [...] }))`,
- * on the text server, an external service. One per service; a failed call is logged by the server
- * and not tried again.
+ * A notifier of the text server that tells a service what changed, by name, through
+ * `@leyyo/webhook`: signed (Standard Webhooks), kept and tried again until the service answers,
+ * from the endpoints the owner registered there:
+ * `server.notify(webhookTextNotifier({ owner: 'orders', bundles: [...] }))`. The service clears
+ * those texts and reads them again (`textWebhookApi`). One per service.
  */
 export function webhookTextNotifier(options: WebhookTextOptions): TextNotifier {
   return new WebhookTextNotifier(options);

@@ -34,8 +34,8 @@ Workspaces (each versions on its own):
   sending resources (`x-be-component`).
 - `workspaces/cache`: `@leyyo/i18n-cache`, the shared cache of the client over `@leyyo/cache`
   (`x-be-component`).
-- `workspaces/webhook`: `@leyyo/i18n-webhook`, changes over webhooks: the routes of a service and
-  the notifier of the server (`x-be-component`).
+- `workspaces/webhook`: `@leyyo/i18n-webhook`, changes over webhooks of `@leyyo/webhook`: the
+  signed route of a service and the notifier of the server (`x-be-component`).
 - `workspaces/broker`: `@leyyo/i18n-broker`, changes over a broker: topics per catalog, entity and
   bundle, the listeners of a service, the publisher of the server (`x-be-component`).
 - `workspaces/locale`: `@leyyo/i18n-locale`, regions, scripts and custom locales over the

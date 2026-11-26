@@ -137,7 +137,7 @@ await textHub.listenCatalogs(['company.project#errors'], (catalogs) => audit(cat
 - Every change is checked before it is used (names, language codes, keys, never `__proto__`); the
   hub logs and drops a malformed message instead of redelivering it forever.
 - The server side is in the same packages: `brokerTextNotifier` of `@leyyo/i18n-broker/server` and
-  `webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`.
+  `webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`, which sends through `@leyyo/webhook`.
 
 **i18n-u22**
 
@@ -149,21 +149,25 @@ rewrite the error texts of the service.
 **In NestJS.** The team writes the controller and adds a guard; forgetting the guard leaves it
 open.
 
-**What Leyyo offers.** `textWebhookApi({ auth })` does not open without `auth`. The key the notifier
-sends with `textHttpAuth.apiKey(key)` is checked by `textWebhookAuth.apiKey(key)` in constant time,
-before the body is read.
+**What Leyyo offers.** `textWebhookApi({ secrets })` does not open without `secrets`. Since
+2026-11-26 the text server sends through `@leyyo/webhook`: every notice is signed (Standard
+Webhooks) with the secret of the service's endpoint, kept and tried again until the service
+answers, and checked by `@VerifyWebhook` of `@leyyo/webhook-receiver` before the body is read.
+A notice only names what changed; the service reads the texts again.
 
 ```ts
-import { textWebhookApi, textWebhookAuth } from '@leyyo/i18n-webhook';
+import { textWebhookApi } from '@leyyo/i18n-webhook';
 
-const TextWebhook = textWebhookApi({ auth: textWebhookAuth.apiKey(() => secrets.textKey) });
+const TextWebhook = textWebhookApi({ secrets: () => [config.get(TextsConfig).webhookSecret] });
 ```
 
 **What it brings.**
 
-- No way to mount the webhook without a check; a missing `auth` is a developer error at start.
-- A caller without the key gets 401, never a 422 that shows the shape of a change.
-- One webhook and one `auth` per process; a second `textWebhookApi` cannot replace the check.
+- No way to mount the webhook without a check; missing `secrets` is a developer error at start.
+- A caller without a valid signature gets 401, never a 422 that shows the shape of a change.
+- A change the service missed while it was down arrives when it is back; a late or repeated
+  notice never brings back older texts, since it carries none.
+- One webhook per process; a second `textWebhookApi` cannot replace the secrets.
 
 **Why it is shaped this way.** A webhook reaches one pod. The other pods keep their local cache
 until it expires, unless the service relays the change on the text topics (`brokerTextNotifier` in
