@@ -269,7 +269,9 @@ that installs and attaches the package gets locales (thin core, growing edges).
   (`en-Foo-Bar`) is refused with `leyyo.i18n.invalid-locale`, whose fix gives the `-x-` form; a
   standard tag needs no registration and is refused the same way. A tag is registered once, in any
   spelling (`leyyo.i18n.duplicate-locale`, never an overwrite), and only at startup: after the
-  first negotiation or text lookup `leyyo.i18n.locale-late`.
+  first negotiation or text lookup `leyyo.i18n.locale-late`. Calls already answered with the
+  locales of that time; a locale added later would make two calls of one process negotiate the
+  same header differently.
 - Aliases match only incoming tags (`Accept-Language: en-Foo-Bar`, `accept`), in any case; texts,
   the call and `Content-Language` carry the canonical target. An alias is unique and never a
   registered tag or its own target (`leyyo.i18n.duplicate-locale-alias`).
