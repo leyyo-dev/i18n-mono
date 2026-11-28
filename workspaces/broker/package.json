@@ -1,12 +1,13 @@
 {
   "name": "@leyyo/i18n-broker",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "description": "Text changes of a Leyyo text server over a broker: topics per catalog, entity and bundle, the listeners of a service and the publisher of the server",
   "keywords": [
     "leyyo",
     "i18n",
     "texts",
     "broker",
+    "stable",
     "typescript",
     "x-be-component",
     "x-mr-child"

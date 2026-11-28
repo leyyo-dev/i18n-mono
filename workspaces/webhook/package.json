@@ -1,12 +1,13 @@
 {
   "name": "@leyyo/i18n-webhook",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "description": "Text changes of a Leyyo text server over webhooks: the routes of a service and the notifier of the server",
   "keywords": [
     "leyyo",
     "i18n",
     "texts",
     "webhook",
+    "stable",
     "typescript",
     "x-be-component",
     "x-mr-child"

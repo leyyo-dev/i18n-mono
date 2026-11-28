@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-client",
-  "version": "2.0.12",
+  "version": "2.0.13",
   "description": "The text client of a Leyyo service: texts of a text server through cache-aside, with source modes and changes applied",
   "keywords": [
     "leyyo",
@@ -8,6 +8,7 @@
     "texts",
     "client",
     "cache-aside",
+    "stable",
     "typescript",
     "x-be-component",
     "x-mr-child"
