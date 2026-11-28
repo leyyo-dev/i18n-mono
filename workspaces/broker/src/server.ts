@@ -1,5 +1,12 @@
 import './guard.ts';
-import { BaseError, connections, logger, systemInfo } from '@leyyo/core';
+import {
+  backgroundWork,
+  BaseError,
+  connections,
+  logger,
+  systemInfo,
+  type StopWork,
+} from '@leyyo/core';
 import {
   BrokerUnavailableError,
   type BrokerBase,
@@ -30,7 +37,7 @@ class WaitingPuts implements Subscription {
   private readonly _broker: BrokerBase;
   private readonly _options: SubscribeOptions<TextResourcePut>;
   private _subscription: Subscription | undefined;
-  private _timer: NodeJS.Timeout | undefined;
+  private _cancelWait: StopWork | undefined;
   private _trying: Promise<void> | undefined;
   private _isStopped = false;
 
@@ -42,23 +49,31 @@ class WaitingPuts implements Subscription {
 
   async stop(): Promise<void> {
     this._isStopped = true;
-    clearTimeout(this._timer);
-    this._timer = undefined;
+    this._cancelWait?.();
+    this._cancelWait = undefined;
     await this._trying;
     const subscription = this._subscription;
     this._subscription = undefined;
     await subscription?.stop();
   }
 
-  /** Looks again after the wait. */
+  /**
+   * Looks again after the wait, planned on `backgroundWork` (unref'd on Node.js, due at the next
+   * tick on an isolate). Not deferred work: a look whether the broker is back has nothing to finish
+   * at a stop, and `stop` waits for a running one itself.
+   */
   private _schedule(): void {
-    this._timer = setTimeout(() => {
-      this._timer = undefined;
-      this._trying = this._try().finally(() => {
-        this._trying = undefined;
-      });
-    }, WAIT_MS);
-    this._timer.unref();
+    this._cancelWait = backgroundWork.retryLater(
+      'leyyo.i18n.TextBrokerServer.wait',
+      WAIT_MS,
+      () => {
+        this._cancelWait = undefined;
+        this._trying = this._try().finally(() => {
+          this._trying = undefined;
+        });
+        return this._trying;
+      },
+    );
   }
 
   /** Subscribes when the broker is up; waits again while it is down. */

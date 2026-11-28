@@ -70,5 +70,6 @@ await serveTextPuts('main', store);
 - A service needs these topics from the hub (`textHub` of `@leyyo/i18n-client`): every pod hears
   every change, a topic needed by several is one subscription of the hub's consumer.
 - `serveTextPuts` on an optional broker (`.optional()`) that is down does not fail the start: it
-  logs once and serves the puts once the broker is back. On a required broker it fails with
-  `BrokerUnavailableError`.
+  logs once and serves the puts once the broker is back (it looks again every second, on
+  `backgroundWork` of `@leyyo/core`; the stop of the application does not wait for that look). On
+  a required broker it fails with `BrokerUnavailableError`.
