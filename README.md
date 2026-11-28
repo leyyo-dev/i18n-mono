@@ -28,6 +28,8 @@ Workspaces (each versions on its own):
 - `workspaces/base`: `@leyyo/i18n`, the produced texts (catalog, bundle, resource), their checks,
   the languages, the topics, the HTTP contracts and the request headers of the HTTP channels
   (`textHttpAuth`, shared by `@leyyo/i18n-http` and the webhook notifier) (`x-be-component`).
+- `workspaces/testing`: `@leyyo/i18n-testing`, the shared guard test on Vitest, a dev dependency of
+  tests only (`x-be-component`).
 - `workspaces/client`: `@leyyo/i18n-client`, the text client of a service: source modes,
   cache-aside, changes applied; no transport of its own (`x-be-component`).
 - `workspaces/http`: `@leyyo/i18n-http`, the HTTP channel of the client: reading the server,

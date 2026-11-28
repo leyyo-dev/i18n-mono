@@ -36,8 +36,8 @@ Stability: stable — follows semantic versioning from 1.0.
 
 # @leyyo/i18n-testing
 
-The shared tests of the i18n packages, on Vitest: every package built on `@leyyo/i18n` runs
-them from its own test file against its own connection, so all of them keep the same behaviour.
+The shared guard test of the i18n packages, on Vitest: every package of the repository runs it
+from its own test file, so each is registered once and a second copy fails.
 
 ```bash
 npm install --save-dev vitest @leyyo/i18n-testing
@@ -45,6 +45,8 @@ npm install --save-dev vitest @leyyo/i18n-testing
 
 ```ts
 import { guardSuite } from '@leyyo/i18n-testing';
+
+guardSuite(2, '@leyyo/i18n-cache', () => import('@leyyo/i18n-cache'));
 ```
 
 It is a test package: a dev dependency of tests only, never a dependency of production code, so
@@ -52,4 +54,4 @@ an application installed with `npm ci --omit=dev` carries neither it nor Vitest.
 
 ## Exports
 
-- `guardSuite`
+- `guardSuite`: the guard tests of a package (`src/guard.ts`, the first import of its entry point): it is registered once, and loading a second copy fails with `leyyo.core.package.duplicate`.
