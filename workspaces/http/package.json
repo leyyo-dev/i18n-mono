@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-http",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "description": "The HTTP channel of the Leyyo text client: reading a text server and sending resources to it",
   "keywords": [
     "leyyo",
@@ -65,6 +65,7 @@
     "@leyyo/core": "^2.0.77",
     "@leyyo/http": "^2.0.18",
     "@leyyo/i18n": "*",
-    "@leyyo/i18n-client": "*"
+    "@leyyo/i18n-client": "*",
+    "@leyyo/i18n-testing": "*"
   }
 }
