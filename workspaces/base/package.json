@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n",
-  "version": "2.0.16",
+  "version": "2.0.17",
   "description": "The produced texts of the Leyyo platform (catalogs, bundles, resources), their checks, languages, topics and the contract of a text server",
   "keywords": [
     "leyyo",
@@ -54,11 +54,11 @@
   },
   "peerDependencies": {
     "@leyyo/common-http": "^2.0.0",
-    "@leyyo/core": "^2.0.92"
+    "@leyyo/core": "^2.0.140"
   },
   "devDependencies": {
     "@leyyo/common-http": "^2.0.0",
-    "@leyyo/core": "^2.0.92",
+    "@leyyo/core": "^2.0.140",
     "@leyyo/i18n-testing": "*"
   }
 }
