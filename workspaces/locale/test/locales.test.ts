@@ -354,9 +354,12 @@ class OrderLockedError extends ConflictError {}
 
 /** The language a call reached, as the order route answers it. */
 class CallLanguageDto {
-  @Field('string') language!: string;
-  @Field('string') locale!: string;
-  @Field('string | undefined') title?: string;
+  @Field('string')
+  language!: string;
+  @Field('string')
+  locale!: string;
+  @Field('string | undefined')
+  title?: string;
 }
 
 @HttpApi('/orders')

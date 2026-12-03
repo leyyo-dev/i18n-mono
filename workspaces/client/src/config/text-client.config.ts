@@ -34,14 +34,18 @@ export class TextClientConfig {
    * The entries the local cache of the pod keeps at most (`I18N_CLIENT_MAX_LOCAL_ENTRIES`), 50,000
    * by default; `maxLocalEntries` of `textClient.configure` wins over it.
    */
-  @Field('leyyo.core.Integer') maxLocalEntries = 50_000;
+  @Field('leyyo.core.Integer')
+  maxLocalEntries = 50_000;
   /** Seconds a found text stays in the caches (`I18N_CLIENT_FOUND_TTL_SECONDS`), 600 by default. */
-  @Field('leyyo.core.Integer') foundTtlSeconds = 600;
+  @Field('leyyo.core.Integer')
+  foundTtlSeconds = 600;
   /**
    * Seconds a name the server does not have stays in the caches
    * (`I18N_CLIENT_MISSING_TTL_SECONDS`), 300 by default.
    */
-  @Field('leyyo.core.Integer') missingTtlSeconds = 300;
+  @Field('leyyo.core.Integer')
+  missingTtlSeconds = 300;
   /** How long the server's languages are kept (`I18N_CLIENT_LANGUAGES_TTL_MS`), 10 minutes by default. */
-  @Field('leyyo.core.Integer') languagesTtlMs = 600_000;
+  @Field('leyyo.core.Integer')
+  languagesTtlMs = 600_000;
 }
