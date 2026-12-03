@@ -63,4 +63,4 @@ textClient.configure({
   `Host` only by the channel, so they are refused there.
 - An answer of the text server that is not a record of texts (`null`, a string, a list; languages
   without `publishable`) fails with `HttpClientBodyError` of `@leyyo/http` (502), never a native
-  error later in the client.
+  error later in the client (i18n-t82).

@@ -42,6 +42,8 @@ describe('answers of the text server', () => {
         await assert.rejects(reader.resources('order', ['k'], {}), HttpClientBodyError);
         await assert.rejects(reader.languages(), HttpClientBodyError);
       }
+      body = '{"default":"en"}';
+      await assert.rejects(reader.languages(), HttpClientBodyError);
       body = '{"publishable":["en"],"default":"en"}';
       testMatch.like(await reader.languages(), { default: 'en' });
       body = '{"a":{"en":{"x":"y"}}}';

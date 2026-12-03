@@ -151,6 +151,29 @@ describe('reads', () => {
 });
 
 describe('changes', () => {
+  test('[i18n-t139] a notice by name only clears; a late or repeated one never brings back older texts', async () => {
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    const web = reader.catalogsOf['company.p.web'] ?? {};
+    const name = 'company.p.Task#properties';
+    testMatch.same(await textClient.catalogValues([name], {}), {
+      [name]: { code: { tr: 'Görev no', en: 'Task no' } },
+    });
+    // The server changes the catalog twice; the notice of the first change arrives last.
+    web[name] = { code: { tr: 'Kod', en: 'Code' } };
+    await textClient.forget({ catalogs: [name] });
+    web[name] = { code: { tr: 'Numara', en: 'Number' } };
+    await textClient.forget({ catalogs: [name] });
+    testMatch.same(await textClient.catalogValues([name], {}), {
+      [name]: { code: { tr: 'Numara', en: 'Number' } },
+    });
+    await textClient.forget({ catalogs: [name] });
+    await textClient.forget({ catalogs: [name] });
+    testMatch.same(await textClient.catalogValues([name], {}), {
+      [name]: { code: { tr: 'Numara', en: 'Number' } },
+    });
+  });
+
   test('[i18n-t61] a change is kept as the read without variations and clears the others', async () => {
     const reader = new FakeReader();
     textClient.configure({ mode: 'server', reader });
