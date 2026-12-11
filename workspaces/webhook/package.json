@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-webhook",
-  "version": "2.0.15",
+  "version": "2.0.16",
   "description": "Text changes of a Leyyo text server over webhooks: the routes of a service and the notifier of the server",
   "keywords": [
     "leyyo",
@@ -39,7 +39,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=24"
@@ -63,7 +64,7 @@
   "peerDependencies": {
     "@leyyo/common-http": "^2.0.0",
     "@leyyo/core": "^2.0.144",
-    "@leyyo/i18n": "^2.0.0",
+    "@leyyo/i18n": "^2.0.20",
     "@leyyo/i18n-client": "^2.0.0",
     "@leyyo/server": "^2.0.34",
     "@leyyo/webhook": "^0.1.3",
