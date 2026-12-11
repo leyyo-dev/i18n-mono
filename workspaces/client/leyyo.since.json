@@ -1,0 +1,7 @@
+{
+  "leyyo.i18n.TextClientConfig": "2.0.0",
+  "leyyo.i18n.TextClientConfig.foundTtlSeconds": "2.0.0",
+  "leyyo.i18n.TextClientConfig.languagesTtlMs": "2.0.0",
+  "leyyo.i18n.TextClientConfig.maxLocalEntries": "2.0.0",
+  "leyyo.i18n.TextClientConfig.missingTtlSeconds": "2.0.0"
+}

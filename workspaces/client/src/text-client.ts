@@ -17,6 +17,7 @@ import {
 import type { TextQuery, TextReader, TextSender } from './channels.ts';
 import { TextCache, type CacheKey, type TextSharedCache } from './text-cache.ts';
 import { TextClientConfig } from './config/text-client.config.ts';
+import { ContextVariations } from './context-variations.ts';
 
 const log = logger.named('leyyo.i18n.TextClient');
 
@@ -47,10 +48,14 @@ export interface TextClientOptions {
    */
   readonly maxLocalEntries?: number;
   /**
-   * The variations of a read that gives none, e.g. from the fields of the running call:
-   * `() => ({ tenant: [ctx.tenant] })`. The dimensions are the application's; none by default.
+   * The variations of a read that gives none, from the fields of the running call: each dimension
+   * names a field of a `defineAslRules` set, a field of a DTO in it by a dotted path
+   * (`{ tenant: 'tenant', device: 'client.device' }`), read once per call; a call without the
+   * field reads without that dimension. A `pii` field or an unknown one fails `configure`
+   * (`leyyo.i18n.client.invalid-variation-field`). A function (`() => ({ tenant: [...] })`) is
+   * for what no field holds. The dimensions are the application's; none by default (i18n-141).
    */
-  readonly variations?: () => TextVariations;
+  readonly variations?: (() => TextVariations) | Readonly<Record<string, string>>;
 }
 
 /**
@@ -213,6 +218,8 @@ const keyOf = (...parts: readonly string[]): string => JSON.stringify(parts);
 
 class TextClientImpl implements TextClient {
   private _options: TextClientOptions | undefined;
+  /** The variations read from the call's fields, when the setup names them. */
+  private _contextVariations: ContextVariations | undefined;
   private _cache: TextCache | undefined;
   private _languages:
     { readonly map: Promise<TextLanguageMap>; readonly until: number } | undefined;
@@ -234,11 +241,17 @@ class TextClientImpl implements TextClient {
         },
       );
     }
+    // Checked before anything is set: a wrong field fails the setup as a whole.
+    const contextVariations =
+      options.variations === undefined || typeof options.variations === 'function'
+        ? undefined
+        : new ContextVariations(options.variations);
     const cache = new TextCache(
       options.cache,
       options.maxLocalEntries ?? this._env().maxLocalEntries,
     );
     this._options = options;
+    this._contextVariations = contextVariations;
     this._cache = cache;
     this._languages = undefined;
   }
@@ -459,6 +472,7 @@ class TextClientImpl implements TextClient {
   $testReset(): void {
     this._cache?.forget();
     this._options = undefined;
+    this._contextVariations = undefined;
     this._cache = undefined;
     this._languages = undefined;
     this._listeners = [];
@@ -540,7 +554,7 @@ class TextClientImpl implements TextClient {
     readonly query: TextQuery;
     readonly key: string;
   } {
-    const variations = given ?? this._setup().variations?.() ?? {};
+    const variations = given ?? this._fromSetup() ?? {};
     const query: Record<string, string[]> = {};
     for (const dimension of Object.keys(variations).sort()) {
       if (RESERVED.has(dimension)) {
@@ -632,6 +646,15 @@ class TextClientImpl implements TextClient {
         },
       );
     }
+  }
+
+  /** The variations the setup gives a read: its function, or the fields of the call. */
+  private _fromSetup(): TextVariations | undefined {
+    const given = this._setup().variations;
+    if (typeof given === 'function') {
+      return given();
+    }
+    return this._contextVariations?.read();
   }
 
   private _setup(): TextClientOptions {

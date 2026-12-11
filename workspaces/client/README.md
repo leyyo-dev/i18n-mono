@@ -48,7 +48,7 @@ textClient.configure({
   reader: httpTextReader('texts'),
   cache: textCacheOf('main'), // optional; only the local cache without it
   maxLocalEntries: 50_000, // optional; the entries the local cache of a pod keeps at most
-  variations: () => ({ tenant: [currentTenant()] }), // sent in the query; the server applies them
+  variations: { tenant: 'tenant', device: 'client.device' }, // fields of the call; sent in the query
 });
 
 await textClient.bundlePlain(['company.project.web-ui'], 'tr');
@@ -62,6 +62,12 @@ await textClient.resourcePlain('velo.catalog.Bike', ['3425678|03'], 'tr', {
 texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }));
 ```
 
+- `variations` names, per dimension, a field of a `defineAslRules` set (a field of a DTO in it by a
+  dotted path): it is read from the running call once and kept in its context, and a call without
+  the field reads without that dimension. An unknown field or a `pii` one fails `configure`
+  (`leyyo.i18n.client.invalid-variation-field`): the value goes into the query and becomes a cache
+  key. A function (`variations: () => ({ tenant: [currentTenant()] })`) stays for what no field
+  holds; a read that gives its own variations uses them instead (i18n-141).
 - Every read goes through the local cache, then the shared one, then the server: 10 minutes for a
   found text, 5 for a missing name, one read per key at a time. The variations of a read are part
   of its key; plain reads have keys of their own, per language.

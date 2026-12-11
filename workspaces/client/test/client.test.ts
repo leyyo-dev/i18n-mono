@@ -1,7 +1,9 @@
 import { afterEach, describe, onTestFinished, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
 import {
+  asl,
   config,
+  defineAslRules,
   DeveloperError,
   ErrorDef,
   errorTexts,
@@ -101,6 +103,19 @@ afterEach(() => {
   textClient.$testReset();
 });
 
+class TestSite {
+  brand = '';
+}
+
+const callCtx = defineAslRules<{ tenant: string; site: TestSite; email: string }>(
+  'test.i18n.CallCtx',
+  {
+    tenant: 'leyyo.core.PlainText',
+    site: { type: TestSite },
+    email: { type: 'leyyo.core.PlainText', pii: true },
+  },
+);
+
 describe('reads', () => {
   test('[i18n-t58] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
     const reader = new FakeReader();
@@ -132,6 +147,39 @@ describe('reads', () => {
     testMatch.same(plain, { 'company.p.Task#properties': { code: 'Görev no' } });
     await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
     assert.equal(reader.calls.filter((c) => c !== 'languages').length, 2);
+  });
+
+  test("[i18n-t142] variations named by the call's fields are read from the call; a call without the field reads without it", async () => {
+    const reader = new FakeReader();
+    textClient.configure({
+      mode: 'server',
+      reader,
+      variations: { tenant: 'tenant', brand: 'site.brand' },
+    });
+    const acme = await asl.run('http', async () => {
+      callCtx.set('tenant', 'acme');
+      return textClient.catalogPlain(['company.p.Task#properties'], 'tr');
+    });
+    const none = await asl.run('http', () =>
+      textClient.catalogPlain(['company.p.Task#properties'], 'tr'),
+    );
+    testMatch.same(acme, { 'company.p.Task#properties': { code: 'İş no' } });
+    testMatch.same(none, { 'company.p.Task#properties': { code: 'Görev no' } });
+  });
+
+  test('[i18n-t143] a variation field that is unknown or personal data fails the setup', () => {
+    for (const path of ['nothing', 'email']) {
+      assert.equal(
+        testTool.codeOf(() => {
+          textClient.configure({
+            mode: 'server',
+            reader: new FakeReader(),
+            variations: { x: path },
+          });
+        }),
+        'leyyo.i18n.client.invalid-variation-field',
+      );
+    }
   });
 
   test('[i18n-t60] concurrent reads of one key go to the server once', async () => {
