@@ -31,11 +31,9 @@ import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
 import { textWebhookApi, TEXT_CHANGE_TYPES, type TextChangeNotice } from '@leyyo/i18n-webhook';
 import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
 import { dataProtection, keyRing } from '@leyyo/protect';
-import { MemoryKeyStore } from '@leyyo/protect/testing';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
 import { webhookEndpoints, webhooks } from '@leyyo/webhook';
-import { memoryWebhookStore } from '@leyyo/webhook/testing';
 import { webhookSignature } from '@leyyo/webhook-signature';
 
 /** Where the text server believes the service is; the test sends it to the local server. */
@@ -191,9 +189,9 @@ beforeAll(async () => {
   config.load({
     sources: [testTool.source({ PROTECT_MASTER_KEYS: randomBytes(32).toString('base64') })],
   });
-  dataProtection.configure({ store: new MemoryKeyStore() });
+  dataProtection.attachMemory();
   await keyRing.refresh();
-  webhooks.use(memoryWebhookStore());
+  webhooks.attachMemory();
   MemoryHttpClientProvider.create().client({ timeoutMs: 5_000 }).handle(forward).attach();
   const server = NodeHttpProvider.create().http({ port: 0, host: '127.0.0.1' }).attach();
   httpServer.mount({

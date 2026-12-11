@@ -89,8 +89,9 @@ const TextWebhook = textWebhookApi({
   with 422; one of a type it does not know is taken (204) and ignored. A notice repeated with its
   `webhook-id` runs once (i18n-t137). The webhook is opened once per process; a second `textWebhookApi` throws
   `leyyo.i18n.webhook.opened-twice` instead of replacing the secrets of the first (i18n-t134).
-- `endpointId` and a public key (`whpk_`) check `v2a` signatures; `ids` gives a shared store of
-  handled ids for several pods (see `@leyyo/webhook-receiver`).
+- `endpointId` and a public key (`whpk_`) check `v2a` signatures; `ids` names the store of
+  handled ids of `webhookReceivers` (`main` by default; `WebhookReceiverRecords` of
+  `@leyyo/webhook-receiver-records` shares it across pods, see `@leyyo/webhook-receiver`).
 - A webhook reaches one pod. It clears the shared cache (`@leyyo/i18n-cache`) and the local cache
   of that pod; the other pods keep the old texts in their local cache until it expires (10 minutes
   for a found text, 5 for a missing one). To clear them at once, relay the change on the topics the

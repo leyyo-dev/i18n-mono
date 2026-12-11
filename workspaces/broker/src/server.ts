@@ -5,13 +5,17 @@ import {
   connections,
   logger,
   systemInfo,
+  type MessagingTarget,
   type StopWork,
 } from '@leyyo/core';
 import {
   BrokerUnavailableError,
   type BrokerBase,
+  type DeliverOptions,
+  type DeliveryOutcome,
   type SubscribeOptions,
   type Subscription,
+  type WireMessage,
 } from '@leyyo/broker';
 import { InvalidTextError, textTopics, type TextNotifier, type TextResourcePut } from '@leyyo/i18n';
 import { BrokerRef } from './ref.ts';
@@ -45,6 +49,30 @@ class WaitingPuts implements Subscription {
     this._broker = broker;
     this._options = options;
     this._schedule();
+  }
+
+  /** The topics of the consumer: of the one it started, else the one it waits to start. */
+  get topics(): readonly string[] {
+    return this._subscription?.topics ?? [textTopics.putResource];
+  }
+
+  /**
+   * Hands pushed messages to the consumer once it runs; until then every message is given back,
+   * as by a stopped consumer, to be delivered again later.
+   */
+  async deliver(
+    topic: MessagingTarget,
+    messages: readonly WireMessage[],
+    options?: DeliverOptions,
+  ): Promise<DeliveryOutcome[]> {
+    const subscription = this._subscription;
+    if (subscription !== undefined) {
+      return subscription.deliver(topic, messages, options);
+    }
+    return messages.map(() => ({
+      isAcked: false,
+      error: new BrokerUnavailableError({ broker: this._broker.name, op: 'stop' }),
+    }));
   }
 
   async stop(): Promise<void> {

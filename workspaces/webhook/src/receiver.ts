@@ -2,7 +2,7 @@ import { DeveloperError, Fqn, testResets, type AnyClass } from '@leyyo/core';
 import { TextChangeApi, type TextChangeNoticeInput } from '@leyyo/i18n';
 import { textClient } from '@leyyo/i18n-client';
 import { Controller } from '@leyyo/server';
-import { VerifyWebhook, type WebhookIdStore, type WebhookSecrets } from '@leyyo/webhook-receiver';
+import { VerifyWebhook, type WebhookSecrets } from '@leyyo/webhook-receiver';
 import { textNoticeReader, type TextChangeNotice } from './notice.ts';
 
 /** How the webhook knows the text server, and what the service does after a change was cleared. */
@@ -16,10 +16,11 @@ export interface TextWebhookOptions {
   /** The id of the endpoint, for public keys (`v2a`). */
   readonly endpointId?: string;
   /**
-   * Where the ids of handled notices are kept (`@leyyo/webhook-receiver`); a memory store of the
-   * pod by default. Taken from the first `textWebhookApi`.
+   * The name of the store of `webhookReceivers` (`@leyyo/webhook-receiver`) the ids of handled
+   * notices are kept in; `main` by default, `false` to run every call. Taken from the first
+   * `textWebhookApi`.
    */
-  readonly ids?: WebhookIdStore | false;
+  readonly ids?: string | false;
   /** Called after a change was cleared from the caches, e.g. to relay it to the other pods. */
   readonly onChange?: (notice: TextChangeNotice) => Promise<void> | void;
 }
