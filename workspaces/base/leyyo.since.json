@@ -1,0 +1,17 @@
+{
+  "leyyo.i18n.InvalidTextError": "2.0.0",
+  "leyyo.i18n.LanguageNotEditableError": "2.0.0",
+  "leyyo.i18n.TextCatalogType": "2.0.0",
+  "leyyo.i18n.TextCatalogType#actions": "2.0.0",
+  "leyyo.i18n.TextCatalogType#catalog": "2.0.0",
+  "leyyo.i18n.TextCatalogType#entity": "2.0.0",
+  "leyyo.i18n.TextCatalogType#enum": "2.0.0",
+  "leyyo.i18n.TextCatalogType#errors": "2.0.0",
+  "leyyo.i18n.TextCatalogType#properties": "2.0.0",
+  "leyyo.i18n.TextFileVersionError": "2.0.0",
+  "leyyo.i18n.TextNotFoundError": "2.0.0",
+  "leyyo.i18n.TextSourceMode": "2.0.0",
+  "leyyo.i18n.TextSourceMode#app": "2.0.0",
+  "leyyo.i18n.TextSourceMode#server": "2.0.0",
+  "leyyo.i18n.UnknownLanguageError": "2.0.0"
+}

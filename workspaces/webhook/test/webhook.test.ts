@@ -34,6 +34,7 @@ import { dataProtection, keyRing } from '@leyyo/protect';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
 import { webhookEndpoints, webhooks } from '@leyyo/webhook';
+import { webhookReceivers } from '@leyyo/webhook-receiver';
 import { webhookSignature } from '@leyyo/webhook-signature';
 
 /** Where the text server believes the service is; the test sends it to the local server. */
@@ -344,11 +345,12 @@ describe('security of the webhook', () => {
     assert.equal(heard.length, count);
   });
 
-  test('[i18n-t137] a notice repeated with its webhook-id runs once', async () => {
+  test('[i18n-t137] a notice repeated with its webhook-id runs again by default, without a store of ids', async () => {
     const count = heard.length;
     const body = notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
     assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
     assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
-    assert.equal(heard.length, count + 1);
+    assert.equal(heard.length, count + 2);
+    assert.equal(webhookReceivers.find(), undefined);
   });
 });

@@ -17,7 +17,9 @@ export interface TextWebhookOptions {
   readonly endpointId?: string;
   /**
    * The name of the store of `webhookReceivers` (`@leyyo/webhook-receiver`) the ids of handled
-   * notices are kept in; `main` by default, `false` to run every call. Taken from the first
+   * notices are kept in, so a repeated notice runs once; `false` by default: a notice only clears
+   * caches, which a repeat does again harmlessly, so the webhook needs no store of ids (and no
+   * `WEBHOOK_RECEIVER_MEMORY_REASON` outside `development` and `test`). Taken from the first
    * `textWebhookApi`.
    */
   readonly ids?: string | false;
@@ -79,7 +81,7 @@ export function textWebhookApi(options: TextWebhookOptions): AnyClass {
     @VerifyWebhook({
       secrets: secretsNow,
       ...(endpointId === undefined ? {} : { endpointId }),
-      ...(ids === undefined ? {} : { ids }),
+      ids: ids ?? false,
     })
     class TextChangeController extends TextChangeApi {
       override async changes(input: TextChangeNoticeInput): Promise<void> {
