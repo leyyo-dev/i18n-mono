@@ -107,14 +107,19 @@ class TestSite {
   brand = '';
 }
 
-const callCtx = defineAslRules<{ tenant: string; site: TestSite; email: string }>(
-  'test.i18n.CallCtx',
-  {
-    tenant: 'leyyo.core.PlainText',
-    site: { type: TestSite },
-    email: { type: 'leyyo.core.PlainText', pii: true },
-  },
-);
+const callCtx = defineAslRules<{
+  tenant: string;
+  site: TestSite;
+  email: string;
+  apiKey: string;
+  userId: string;
+}>('test.i18n.CallCtx', {
+  tenant: 'leyyo.core.PlainText',
+  site: { type: TestSite },
+  email: { type: 'leyyo.core.PlainText', pii: true },
+  apiKey: { type: 'leyyo.core.PlainText', secret: true },
+  userId: { type: 'leyyo.core.PlainText', isUnbounded: true },
+});
 
 describe('reads', () => {
   test('[i18n-t58] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
@@ -167,8 +172,8 @@ describe('reads', () => {
     testMatch.same(none, { 'company.p.Task#properties': { code: 'Görev no' } });
   });
 
-  test('[i18n-t143] a variation field that is unknown or personal data fails the setup', () => {
-    for (const path of ['nothing', 'email']) {
+  test('[i18n-t143] a variation field that is unknown, personal data, a secret or unbounded fails the setup', () => {
+    for (const path of ['nothing', 'email', 'apiKey', 'userId']) {
       assert.equal(
         testTool.codeOf(() => {
           textClient.configure({

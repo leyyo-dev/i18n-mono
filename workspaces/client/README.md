@@ -64,7 +64,8 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
 
 - `variations` names, per dimension, a field of a `defineAslRules` set (a field of a DTO in it by a
   dotted path): it is read from the running call once and kept in its context, and a call without
-  the field reads without that dimension. An unknown field or a `pii` one fails `configure`
+  the field reads without that dimension. An unknown field, a `pii` or `secret` one, or one marked
+  `isUnbounded` (an id: every value would be a variation of its own) fails `configure`
   (`leyyo.i18n.client.invalid-variation-field`): the value goes into the query and becomes a cache
   key. A function (`variations: () => ({ tenant: [currentTenant()] })`) stays for what no field
   holds; a read that gives its own variations uses them instead (i18n-141).

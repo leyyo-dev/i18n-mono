@@ -31,7 +31,7 @@ export class ContextVariations {
 
   /**
    * @throws {DeveloperError} `leyyo.i18n.client.invalid-variation-field` for a path that names no
-   * field of a rule set, or a `pii` field.
+   * field of a rule set, or a `pii`, `secret` or `isUnbounded` field.
    */
   constructor(map: Readonly<Record<string, string>>) {
     const all = $leyyoAslFields();
@@ -43,7 +43,11 @@ export class ContextVariations {
           ? `${field} is no field of a defineAslRules set`
           : fields.some((f) => f.rule.pii === true)
             ? `${field} holds personal data (pii)`
-            : undefined;
+            : fields.some((f) => f.rule.secret === true)
+              ? `${field} holds a secret`
+              : fields.some((f) => f.rule.isUnbounded === true)
+                ? `${field} has unbounded values (isUnbounded): every value would be a variation of its own`
+                : undefined;
       if (problem !== undefined) {
         throw new DeveloperError(
           'leyyo.i18n.client.invalid-variation-field',
@@ -51,7 +55,7 @@ export class ContextVariations {
           {
             dimension: name,
             path,
-            hint: 'A variation goes into the query of the read and becomes a key of the cache and of the text server, so it names a field of the call that every service knows and that holds no personal data.',
+            hint: 'A variation goes into the query of the read and becomes a key of the cache and of the text server, so it names a field of the call that every service knows, with few values and no personal data or secret.',
             fix: `Name a field of a defineAslRules set in variations.${name} (a DTO field by a dotted path), or give variations as a function for what no field holds.`,
           },
         );

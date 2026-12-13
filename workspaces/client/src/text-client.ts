@@ -51,7 +51,8 @@ export interface TextClientOptions {
    * The variations of a read that gives none, from the fields of the running call: each dimension
    * names a field of a `defineAslRules` set, a field of a DTO in it by a dotted path
    * (`{ tenant: 'tenant', device: 'client.device' }`), read once per call; a call without the
-   * field reads without that dimension. A `pii` field or an unknown one fails `configure`
+   * field reads without that dimension. A `pii`, `secret` or `isUnbounded` field (an id: every
+   * value would be a variation of its own) or an unknown one fails `configure`
    * (`leyyo.i18n.client.invalid-variation-field`). A function (`() => ({ tenant: [...] })`) is
    * for what no field holds. The dimensions are the application's; none by default (i18n-141).
    */

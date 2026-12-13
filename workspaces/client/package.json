@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-client",
-  "version": "2.0.19",
+  "version": "2.0.20",
   "description": "The text client of a Leyyo service: texts of a text server through cache-aside, with source modes and changes applied",
   "keywords": [
     "leyyo",
@@ -63,13 +63,13 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.182",
+    "@leyyo/core": "^2.0.227",
     "@leyyo/i18n": "^2.0.0",
     "@leyyo/common-i18n": "^2.0.0"
   },
   "devDependencies": {
     "@leyyo/common-i18n": "^2.0.0",
-    "@leyyo/core": "^2.0.182",
+    "@leyyo/core": "^2.0.227",
     "@leyyo/i18n": "*",
     "@leyyo/i18n-testing": "*"
   },
