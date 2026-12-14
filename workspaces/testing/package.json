@@ -1,12 +1,13 @@
 {
   "name": "@leyyo/i18n-testing",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "The shared tests of the i18n packages of the Leyyo platform, on Vitest (guardSuite): a dev dependency of their tests, never of production code",
   "keywords": [
     "leyyo",
     "i18n",
     "testing",
     "stable",
+    "node-only",
     "typescript",
     "x-be-component",
     "x-mr-child"
@@ -33,7 +34,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=24"
