@@ -69,6 +69,9 @@ texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))
   (`leyyo.i18n.client.invalid-variation-field`): the value goes into the query and becomes a cache
   key. A function (`variations: () => ({ tenant: [currentTenant()] })`) stays for what no field
   holds; a read that gives its own variations uses them instead (i18n-141).
+  Name a propagated field (`propagate: true` with a `maxLength`): then every service the call
+  passes reads the same texts. A field that is not propagated holds only where the call enters,
+  and `leyyo doctor` warns about it (`leyyo.i18n.variation-local`).
 - Every read goes through the local cache, then the shared one, then the server: 10 minutes for a
   found text, 5 for a missing name, one read per key at a time. The variations of a read are part
   of its key; plain reads have keys of their own, per language.
