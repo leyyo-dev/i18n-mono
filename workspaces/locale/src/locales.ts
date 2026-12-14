@@ -311,6 +311,7 @@ class LocalesImpl implements Locales {
    * written in another script than the caller's (`zh` and `zh-Hans` for `zh-TW`, which is
    * `zh-Hant`) is never taken, as the parent locales of CLDR never cross a script.
    * @see RFC 4647
+   * @see Unicode TR35 (CLDR)
    */
   private _closest(requested: readonly string[]): string | undefined {
     const allowed = this._allowed;
@@ -333,7 +334,10 @@ class LocalesImpl implements Locales {
     return undefined;
   }
 
-  /** The likely script of a tag (`Hant` for `zh-TW`, `Hans` for `zh`); `undefined` when unknown. */
+  /**
+   * The likely script of a tag (`Hant` for `zh-TW`, `Hans` for `zh`); `undefined` when unknown.
+   * @see Unicode TR35 (CLDR)
+   */
   private _scriptOf(tag: string): string | undefined {
     try {
       return new Intl.Locale(this._standard(tag)).maximize().script;
