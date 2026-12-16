@@ -451,6 +451,28 @@ describe('through the hub', () => {
   });
 });
 
+describe('a live source that goes away', () => {
+  test('[i18n-t144] a listening that cannot stop is logged, never an unhandled rejection (i18n-3)', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown): void => {
+      unhandled.push(e);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    onTestFinished(() => {
+      process.off('unhandledRejection', onUnhandled);
+    });
+    vi.spyOn(textHub, 'listenBundles').mockResolvedValue({
+      stop: () => Promise.reject(new Error('the hub is gone')),
+    });
+    const source = textClient.source(['company.r.web'], { isLive: true });
+    const stop = source.watch?.(() => undefined);
+    assert.ok(stop !== undefined);
+    stop();
+    await testTool.settle(20);
+    assert.equal(unhandled.length, 0);
+  });
+});
+
 describe('malformed messages', () => {
   test('[i18n-t70] the hub drops a malformed message with a warning; the next valid one is applied', async () => {
     let deliver:

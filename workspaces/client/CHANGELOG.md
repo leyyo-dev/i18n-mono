@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.22 (2026-12-16)
+
+A live text source that cannot stop listening is logged (i18n-3)
+
 ## 2.0.21 (2026-12-14)
 
 Say which fields to give the text variations and the doctor warning (i18n-141)

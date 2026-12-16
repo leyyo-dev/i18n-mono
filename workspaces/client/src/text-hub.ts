@@ -300,6 +300,13 @@ useLiveListener((bundles) => {
       return undefined;
     });
   return () => {
-    void listening.then((l) => l?.stop());
+    void listening
+      .then((l) => l?.stop())
+      .catch((e: unknown) => {
+        // Never an unhandled rejection: the source is gone either way.
+        log.warn('a live text source could not stop listening to its bundles', BaseError.cast(e), {
+          bundles: bundles.join(', '),
+        });
+      });
   };
 });
