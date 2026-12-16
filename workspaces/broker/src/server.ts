@@ -71,7 +71,11 @@ class WaitingPuts implements Subscription {
     }
     return messages.map(() => ({
       isAcked: false,
-      error: new BrokerUnavailableError({ broker: this._broker.name, op: 'stop' }),
+      error: new BrokerUnavailableError({
+        connection: this._broker.name,
+        driver: this._broker.tech,
+        op: 'stop',
+      }),
     }));
   }
 
