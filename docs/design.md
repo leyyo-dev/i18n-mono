@@ -252,6 +252,10 @@ of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `textLang
 - A read never fails on its language (path, query or header): a published one is itself (`tr-TR`
   is `tr`), else its alias, else the default.
 - A language taken out of `publishable` keeps its texts; reads stop giving them.
+- No plural texts in this phase (the user, 2026-12-16): a text value stays a string, with neither
+  ICU MessageFormat nor an object of forms per plural category. A text that differs by a count is
+  built by its editor as Mustache conditions over the count (`{{#isOne}}...{{/isOne}}`), with the
+  count's cases given by the caller.
 - `GET /leyyo/i18n/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
   language with it before a plain read, so `az` and `tr` share their cache.
 
