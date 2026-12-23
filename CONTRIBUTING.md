@@ -33,6 +33,14 @@ package's `src/namespace.ts` (`FQN.of('X')`, prefix `leyyo.i18n`), made with `le
 - Shared helpers come from `@leyyo/core/testing` (`testTool`: config sources, `errorOf`,
   `rejectionOf`, `codeOf`, ...); never copy them into a test file.
 - Test runs are quiet: test workers write nothing to stdout (`vitest.setup.ts`).
+- `npm run test:dist` runs the tests on the built packages (after `npm run build`);
+  `LEYYO_TEST_MODE` is `dist` then, `source` otherwise (`vitest.shared.ts`). What a package exports
+  is imported by its name, never from `../src/...`. A test of an internal module is a test of the
+  sources only: it is skipped under `dist` (`test.skipIf(IS_DIST)` / `describe.skipIf(IS_DIST)`)
+  and loads the module with `await import(...)` in a `beforeAll` or in the test, never with a
+  static import, which would register the package's classes a second time beside the built copy
+  (`FQN "…" is already used`); see `TextCache` in `workspaces/client/test/client.test.ts`
+  (2026-12-23).
 
 ## Before committing
 

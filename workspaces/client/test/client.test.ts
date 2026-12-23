@@ -1,4 +1,4 @@
-import { afterEach, describe, onTestFinished, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, onTestFinished, test, vi } from 'vitest';
 import { strict as assert } from 'node:assert';
 import {
   asl,
@@ -22,8 +22,19 @@ import {
   type TextReader,
   type TextSharedCache,
 } from '@leyyo/i18n-client';
-import { TextCache, type CacheKey } from '../src/text-cache.ts';
 import { TextClientConfig } from '@leyyo/i18n-client';
+import type { CacheKey, TextCache as TextCacheOfSource } from '../src/text-cache.ts';
+
+// `TextCache` is internal: its tests run on the sources only (see CONTRIBUTING.md). Under `dist` a
+// static import would register the package's classes a second time beside the built copy.
+const IS_DIST = process.env['LEYYO_TEST_MODE'] === 'dist';
+let TextCache: typeof TextCacheOfSource;
+
+beforeAll(async () => {
+  if (!IS_DIST) {
+    ({ TextCache } = await import('../src/text-cache.ts'));
+  }
+});
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
 class FakeReader implements TextReader {
@@ -588,135 +599,150 @@ describe('the text cache', () => {
     return unhandled;
   };
 
-  test('[i18n-t71] overlapping reads whose fetches fail leave no rejection unhandled', async () => {
-    const textCache = new TextCache(undefined);
-    let failSlow: (e: unknown) => void = () => undefined;
-    const unhandled = await unhandledOf(async () => {
-      // The first read fetches a and b; the second joins b and fetches c itself, which fails first.
-      const first = testTool.rejectionOf(
-        textCache.read(
+  test.skipIf(IS_DIST)(
+    '[i18n-t71] overlapping reads whose fetches fail leave no rejection unhandled',
+    async () => {
+      const textCache = new TextCache(undefined);
+      let failSlow: (e: unknown) => void = () => undefined;
+      const unhandled = await unhandledOf(async () => {
+        // The first read fetches a and b; the second joins b and fetches c itself, which fails first.
+        const first = testTool.rejectionOf(
+          textCache.read(
+            [keyOf('a'), keyOf('b')],
+            () =>
+              new Promise<ReadonlyMap<string, string>>((_resolve, reject) => {
+                failSlow = reject;
+              }),
+          ),
+        );
+        const second = testTool.rejectionOf(
+          textCache.read([keyOf('b'), keyOf('c')], () =>
+            Promise.reject(new ServiceUnavailableError()),
+          ),
+        );
+        await testTool.settle(10);
+        failSlow(new ServiceUnavailableError());
+        assert.ok((await second) instanceof ServiceUnavailableError);
+        assert.ok((await first) instanceof ServiceUnavailableError);
+      });
+      testMatch.same(unhandled, []);
+    },
+  );
+
+  test.skipIf(IS_DIST)(
+    '[i18n-t72] overlapping reads whose shared cache fails its writes get their texts and leave no rejection unhandled',
+    async () => {
+      const shared = new FakeShared();
+      shared.shouldFail = true;
+      const textCache = new TextCache(shared);
+      let answerSlow: (found: ReadonlyMap<string, string>) => void = () => undefined;
+      const unhandled = await unhandledOf(async () => {
+        const first = textCache.read(
           [keyOf('a'), keyOf('b')],
           () =>
-            new Promise<ReadonlyMap<string, string>>((_resolve, reject) => {
-              failSlow = reject;
+            new Promise<ReadonlyMap<string, string>>((resolve) => {
+              answerSlow = resolve;
             }),
-        ),
-      );
-      const second = testTool.rejectionOf(
-        textCache.read([keyOf('b'), keyOf('c')], () =>
-          Promise.reject(new ServiceUnavailableError()),
-        ),
-      );
-      await testTool.settle(10);
-      failSlow(new ServiceUnavailableError());
-      assert.ok((await second) instanceof ServiceUnavailableError);
-      assert.ok((await first) instanceof ServiceUnavailableError);
-    });
-    testMatch.same(unhandled, []);
-  });
+        );
+        await testTool.settle();
+        const second = textCache.read([keyOf('b'), keyOf('c')], () =>
+          Promise.resolve(new Map([['c', 'C']])),
+        );
+        await testTool.settle(10);
+        answerSlow(new Map([['b', 'B']]));
+        testMatch.same(Object.fromEntries(await second), { b: 'B', c: 'C' });
+        testMatch.same(Object.fromEntries(await first), { a: undefined, b: 'B' });
+      });
+      testMatch.same(unhandled, []);
+      assert.equal(shared.values.size, 0);
+    },
+  );
 
-  test('[i18n-t72] overlapping reads whose shared cache fails its writes get their texts and leave no rejection unhandled', async () => {
-    const shared = new FakeShared();
-    shared.shouldFail = true;
-    const textCache = new TextCache(shared);
-    let answerSlow: (found: ReadonlyMap<string, string>) => void = () => undefined;
-    const unhandled = await unhandledOf(async () => {
-      const first = textCache.read(
-        [keyOf('a'), keyOf('b')],
-        () =>
-          new Promise<ReadonlyMap<string, string>>((resolve) => {
-            answerSlow = resolve;
-          }),
-      );
-      await testTool.settle();
-      const second = textCache.read([keyOf('b'), keyOf('c')], () =>
-        Promise.resolve(new Map([['c', 'C']])),
-      );
-      await testTool.settle(10);
-      answerSlow(new Map([['b', 'B']]));
-      testMatch.same(Object.fromEntries(await second), { b: 'B', c: 'C' });
-      testMatch.same(Object.fromEntries(await first), { a: undefined, b: 'B' });
-    });
-    testMatch.same(unhandled, []);
-    assert.equal(shared.values.size, 0);
-  });
+  test.skipIf(IS_DIST)(
+    '[i18n-t73] a text of the shared cache that is not an entry is a miss, with a warning',
+    async () => {
+      const shared = new FakeShared();
+      shared.values.set('i18n:a', '{not json');
+      shared.values.set('i18n:b', '42');
+      shared.values.set('i18n:c', JSON.stringify({ v: 'C' }));
+      const textCache = new TextCache(shared);
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => {
+        warned.mockRestore();
+      });
+      const fetched: string[] = [];
+      const found = await textCache.read([keyOf('a'), keyOf('b'), keyOf('c')], (keys) => {
+        fetched.push(...keys.map((k) => k.key));
+        return Promise.resolve(new Map([['a', 'A']]));
+      });
+      testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined, c: 'C' });
+      testMatch.same(fetched, ['a', 'b']);
+      const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+      assert.equal(lines.split('a cached text is not readable').length, 3);
+      assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+    },
+  );
 
-  test('[i18n-t73] a text of the shared cache that is not an entry is a miss, with a warning', async () => {
-    const shared = new FakeShared();
-    shared.values.set('i18n:a', '{not json');
-    shared.values.set('i18n:b', '42');
-    shared.values.set('i18n:c', JSON.stringify({ v: 'C' }));
-    const textCache = new TextCache(shared);
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    onTestFinished(() => {
-      warned.mockRestore();
-    });
-    const fetched: string[] = [];
-    const found = await textCache.read([keyOf('a'), keyOf('b'), keyOf('c')], (keys) => {
-      fetched.push(...keys.map((k) => k.key));
-      return Promise.resolve(new Map([['a', 'A']]));
-    });
-    testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined, c: 'C' });
-    testMatch.same(fetched, ['a', 'b']);
-    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    assert.equal(lines.split('a cached text is not readable').length, 3);
-    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
-  });
-
-  test('[i18n-t74] a shared cache that cannot be read is skipped with a warning; a failing server caches nothing', async () => {
-    const shared = new FakeShared();
-    shared.values.set('i18n:a', JSON.stringify({ v: 'stale' }));
-    shared.shouldFailReads = true;
-    const textCache = new TextCache(shared);
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    onTestFinished(() => {
-      warned.mockRestore();
-    });
-    let fetches = 0;
-    const failed = await testTool.rejectionOf(
-      textCache.read([keyOf('a')], () => {
+  test.skipIf(IS_DIST)(
+    '[i18n-t74] a shared cache that cannot be read is skipped with a warning; a failing server caches nothing',
+    async () => {
+      const shared = new FakeShared();
+      shared.values.set('i18n:a', JSON.stringify({ v: 'stale' }));
+      shared.shouldFailReads = true;
+      const textCache = new TextCache(shared);
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => {
+        warned.mockRestore();
+      });
+      let fetches = 0;
+      const failed = await testTool.rejectionOf(
+        textCache.read([keyOf('a')], () => {
+          fetches++;
+          return Promise.reject(new ServiceUnavailableError());
+        }),
+      );
+      assert.ok(failed instanceof ServiceUnavailableError);
+      assert.equal(textCache.size, 0);
+      const found = await textCache.read([keyOf('a'), keyOf('b')], () => {
         fetches++;
-        return Promise.reject(new ServiceUnavailableError());
-      }),
-    );
-    assert.ok(failed instanceof ServiceUnavailableError);
-    assert.equal(textCache.size, 0);
-    const found = await textCache.read([keyOf('a'), keyOf('b')], () => {
-      fetches++;
-      return Promise.resolve(new Map([['a', 'A']]));
-    });
-    testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined });
-    assert.equal(fetches, 2);
-    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    assert.equal(lines.split('the shared text cache could not be read').length, 3);
-    // The write still goes through: only the read failed.
-    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
-  });
-  test('[i18n-t130] a shared cache that cannot be cleared is skipped with one warning; the local cache is cleared', async () => {
-    const shared = new FakeShared();
-    const textCache = new TextCache(shared);
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    onTestFinished(() => {
-      warned.mockRestore();
-    });
-    const fetch = (): Promise<ReadonlyMap<string, string>> =>
-      Promise.resolve(new Map([['a', 'A']]));
-    await textCache.read([keyOf('a')], fetch);
-    assert.equal(textCache.size, 1);
-    shared.shouldFailClears = true;
-    const unhandled = await unhandledOf(async () => {
-      await textCache.clear(['catalog', 'other']);
-    });
-    testMatch.same(unhandled, []);
-    assert.equal(textCache.size, 0);
-    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    assert.equal(lines.split('the shared text cache could not be cleared').length, 2);
-    // Its keys stay in the shared cache until they expire.
-    assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
-    shared.shouldFailClears = false;
-    await textCache.clear(['catalog']);
-    assert.equal(shared.values.get('i18n:a'), undefined);
-  });
+        return Promise.resolve(new Map([['a', 'A']]));
+      });
+      testMatch.same(Object.fromEntries(found), { a: 'A', b: undefined });
+      assert.equal(fetches, 2);
+      const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+      assert.equal(lines.split('the shared text cache could not be read').length, 3);
+      // The write still goes through: only the read failed.
+      assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+    },
+  );
+  test.skipIf(IS_DIST)(
+    '[i18n-t130] a shared cache that cannot be cleared is skipped with one warning; the local cache is cleared',
+    async () => {
+      const shared = new FakeShared();
+      const textCache = new TextCache(shared);
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => {
+        warned.mockRestore();
+      });
+      const fetch = (): Promise<ReadonlyMap<string, string>> =>
+        Promise.resolve(new Map([['a', 'A']]));
+      await textCache.read([keyOf('a')], fetch);
+      assert.equal(textCache.size, 1);
+      shared.shouldFailClears = true;
+      const unhandled = await unhandledOf(async () => {
+        await textCache.clear(['catalog', 'other']);
+      });
+      testMatch.same(unhandled, []);
+      assert.equal(textCache.size, 0);
+      const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+      assert.equal(lines.split('the shared text cache could not be cleared').length, 2);
+      // Its keys stay in the shared cache until they expire.
+      assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
+      shared.shouldFailClears = false;
+      await textCache.clear(['catalog']);
+      assert.equal(shared.values.get('i18n:a'), undefined);
+    },
+  );
 
   test('[i18n-t131] with the shared cache down, every change is applied to the local cache and resolves', async () => {
     const shared = new FakeShared();
@@ -761,57 +787,66 @@ describe('the bound of the local cache', () => {
       ),
     );
 
-  test('[i18n-t75] past its limit the least recently read entry is evicted, counted and warned of once', async () => {
-    const textCache = new TextCache(undefined, 3);
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    onTestFinished(() => {
-      warned.mockRestore();
-    });
-    // Resource keys from requests, found and missing: without a limit every one would stay.
-    for (let index = 0; index < 100; index++) {
-      await textCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
-      await textCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
-    }
-    assert.equal(textCache.size, 3);
-    assert.ok(textCache.subjectCount <= 3);
-    assert.equal(textCache.evicted, 197);
-    const lines = warned.mock.calls.map((c) => String(c[0])).join('');
-    assert.equal(lines.split('the local text cache is full').length, 2);
-  });
+  test.skipIf(IS_DIST)(
+    '[i18n-t75] past its limit the least recently read entry is evicted, counted and warned of once',
+    async () => {
+      const textCache = new TextCache(undefined, 3);
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => {
+        warned.mockRestore();
+      });
+      // Resource keys from requests, found and missing: without a limit every one would stay.
+      for (let index = 0; index < 100; index++) {
+        await textCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
+        await textCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
+      }
+      assert.equal(textCache.size, 3);
+      assert.ok(textCache.subjectCount <= 3);
+      assert.equal(textCache.evicted, 197);
+      const lines = warned.mock.calls.map((c) => String(c[0])).join('');
+      assert.equal(lines.split('the local text cache is full').length, 2);
+    },
+  );
 
-  test('[i18n-t76] a read keeps an entry recent; the evicted one is read from the server again', async () => {
-    const textCache = new TextCache(undefined, 2);
-    const fetched: string[] = [];
-    const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
-      fetched.push(...keys.map((k) => k.key));
-      return found(keys);
-    };
-    await textCache.read([keyIn('a', 'sa')], counting);
-    await textCache.read([keyIn('b', 'sb')], counting);
-    await textCache.read([keyIn('a', 'sa')], counting);
-    await textCache.read([keyIn('c', 'sc')], counting);
-    await textCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
-    testMatch.same(fetched, ['a', 'b', 'c', 'b']);
-    // The subjects follow the entries: clearing an evicted subject finds nothing.
-    await textCache.clear(['sc']);
-    assert.equal(textCache.size, 2);
-  });
+  test.skipIf(IS_DIST)(
+    '[i18n-t76] a read keeps an entry recent; the evicted one is read from the server again',
+    async () => {
+      const textCache = new TextCache(undefined, 2);
+      const fetched: string[] = [];
+      const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
+        fetched.push(...keys.map((k) => k.key));
+        return found(keys);
+      };
+      await textCache.read([keyIn('a', 'sa')], counting);
+      await textCache.read([keyIn('b', 'sb')], counting);
+      await textCache.read([keyIn('a', 'sa')], counting);
+      await textCache.read([keyIn('c', 'sc')], counting);
+      await textCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
+      testMatch.same(fetched, ['a', 'b', 'c', 'b']);
+      // The subjects follow the entries: clearing an evicted subject finds nothing.
+      await textCache.clear(['sc']);
+      assert.equal(textCache.size, 2);
+    },
+  );
 
-  test('[i18n-t77] an expired entry is deleted when it is found, with its subject', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const textCache = new TextCache(undefined);
-    await textCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
-    assert.equal(textCache.size, 2);
-    vi.setSystemTime(Date.now() + 301_000);
-    await textCache
-      .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
-      .catch(() => undefined);
-    assert.equal(textCache.size, 1);
-    assert.equal(textCache.subjectCount, 1);
-  });
+  test.skipIf(IS_DIST)(
+    '[i18n-t77] an expired entry is deleted when it is found, with its subject',
+    async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const textCache = new TextCache(undefined);
+      await textCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
+      assert.equal(textCache.size, 2);
+      vi.setSystemTime(Date.now() + 301_000);
+      await textCache
+        .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
+        .catch(() => undefined);
+      assert.equal(textCache.size, 1);
+      assert.equal(textCache.subjectCount, 1);
+    },
+  );
 
   test('[i18n-t78] the limit is set with configure; a wrong one is a developer error', () => {
     const reader = new FakeReader();
@@ -823,32 +858,35 @@ describe('the bound of the local cache', () => {
       textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
     });
   });
-  test('[i18n-t79] I18N_CLIENT_* set the limit and the times; a wrong value fails the load', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    onTestFinished(() => {
-      vi.useRealTimers();
+  test.skipIf(IS_DIST)(
+    '[i18n-t79] I18N_CLIENT_* set the limit and the times; a wrong value fails the load',
+    async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+        config.$testReset();
+      });
+      config.load({
+        sources: [
+          testTool.source({
+            I18N_CLIENT_MAX_LOCAL_ENTRIES: '2',
+            I18N_CLIENT_MISSING_TTL_SECONDS: '10',
+          }),
+        ],
+      });
+      testMatch.like(config.get(TextClientConfig), { maxLocalEntries: 2, foundTtlSeconds: 600 });
+      const textCache = new TextCache(undefined, config.get(TextClientConfig).maxLocalEntries);
+      await textCache.read([keyIn('none-a', 'sa')], found);
+      vi.setSystemTime(Date.now() + 11_000);
+      await textCache
+        .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
+        .catch(() => undefined);
+      // The missing name expired after 10 seconds, not 300.
+      assert.equal(textCache.size, 0);
       config.$testReset();
-    });
-    config.load({
-      sources: [
-        testTool.source({
-          I18N_CLIENT_MAX_LOCAL_ENTRIES: '2',
-          I18N_CLIENT_MISSING_TTL_SECONDS: '10',
-        }),
-      ],
-    });
-    testMatch.like(config.get(TextClientConfig), { maxLocalEntries: 2, foundTtlSeconds: 600 });
-    const textCache = new TextCache(undefined, config.get(TextClientConfig).maxLocalEntries);
-    await textCache.read([keyIn('none-a', 'sa')], found);
-    vi.setSystemTime(Date.now() + 11_000);
-    await textCache
-      .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
-      .catch(() => undefined);
-    // The missing name expired after 10 seconds, not 300.
-    assert.equal(textCache.size, 0);
-    config.$testReset();
-    assert.throws(() =>
-      config.load({ sources: [testTool.source({ I18N_CLIENT_MAX_LOCAL_ENTRIES: '0' })] }),
-    );
-  });
+      assert.throws(() =>
+        config.load({ sources: [testTool.source({ I18N_CLIENT_MAX_LOCAL_ENTRIES: '0' })] }),
+      );
+    },
+  );
 });

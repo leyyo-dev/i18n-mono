@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.23 (2026-12-23)
+
+tests: the suite passes against the built packages (test:dist); internals read from the source only
+
 ## 2.0.22 (2026-12-16)
 
 A live text source that cannot stop listening is logged (i18n-3)
