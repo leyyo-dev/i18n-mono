@@ -22,6 +22,8 @@ import { ContextVariations } from './context-variations.ts';
 const log = logger.named('leyyo.i18n.TextClient');
 
 /** Query keys the text server keeps for itself; a variation never has one. */
+/** How long the last languages serve after a failed read before the server is asked again (30 s). */
+const LANGUAGES_RETRY_MS = 30_000;
 const RESERVED = new Set(['language', 'lang', 'names', 'limit', 'offset']);
 
 /** Options of `textClient.configure`. */
@@ -580,16 +582,35 @@ class TextClientImpl implements TextClient {
   /**
    * The language a plain read gets, as the server resolves it (published, its alias, else the
    * default), so `az` and `tr` share their cache. The server's languages are read once and again
-   * after 10 minutes; a failed read is not kept.
+   * after 10 minutes; a failed first read is not kept, a later one leaves the languages read last
+   * (i18n-t145).
    */
   private async _language(requested: string): Promise<string> {
     const now = Date.now();
     if (this._languages === undefined || this._languages.until <= now) {
-      const map = this._setup().reader.languages();
-      this._languages = { map, until: now + this._env().languagesTtlMs };
-      map.catch(() => {
-        this._languages = undefined;
-      });
+      const before = this._languages?.map;
+      const { languagesTtlMs } = this._env();
+      const reading = this._setup().reader.languages();
+      const held: { map: Promise<TextLanguageMap>; until: number } = {
+        map: reading,
+        until: now + languagesTtlMs,
+      };
+      this._languages = held;
+      if (before === undefined) {
+        reading.catch(() => {
+          if (this._languages === held) {
+            this._languages = undefined;
+          }
+        });
+      } else {
+        // The languages hardly change: the old ones serve while the server is down, and it is asked
+        // again soon, not at every read.
+        held.map = reading.catch((e: unknown) => {
+          held.until = Date.now() + Math.min(languagesTtlMs, LANGUAGES_RETRY_MS);
+          log.warn('the languages of the text server could not be read; the last ones are used', e);
+          return before;
+        });
+      }
     }
     return textLanguages.resolve(requested, await this._languages.map);
   }

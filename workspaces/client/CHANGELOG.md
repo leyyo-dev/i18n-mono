@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.24 (2026-12-25)
+
+i18n: the client serves the languages read last while the server is down
+
 ## 2.0.23 (2026-12-23)
 
 tests: the suite passes against the built packages (test:dist); internals read from the source only

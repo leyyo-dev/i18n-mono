@@ -848,6 +848,37 @@ describe('the bound of the local cache', () => {
     },
   );
 
+  test('[i18n-t145] the languages read last serve while the server is down, and it is asked again every 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const reader = new FakeReader();
+    textClient.configure({ mode: 'server', reader });
+    vi.setSystemTime(Date.now() + 1000);
+    const read = (): Promise<unknown> => textClient.catalogPlain(['company.p.TaskStatus'], 'az');
+    await read();
+    const asked = (): number => reader.calls.filter((c) => c === 'languages').length;
+    vi.setSystemTime(Date.now() + 400_000);
+    textClient.forget({ catalogs: ['company.p.TaskStatus'] }).catch(() => undefined);
+    const before = await read();
+    const down = vi
+      .spyOn(reader, 'languages')
+      .mockImplementation(() => Promise.reject(new ServiceUnavailableError()));
+    // The languages are 601 seconds old, the text 201: the text is fresh.
+    vi.setSystemTime(Date.now() + 201_000);
+    testMatch.same(await read(), before);
+    await read();
+    assert.equal(down.mock.calls.length, 1);
+    vi.setSystemTime(Date.now() + 31_000);
+    testMatch.same(await read(), before);
+    assert.equal(down.mock.calls.length, 2);
+    down.mockRestore();
+    vi.setSystemTime(Date.now() + 31_000);
+    await read();
+    assert.equal(asked(), 2);
+  });
+
   test('[i18n-t78] the limit is set with configure; a wrong one is a developer error', () => {
     const reader = new FakeReader();
     assert.throws(() => {
