@@ -1,5 +1,5 @@
 /** The command topic a service in the `app` mode sends its resources to. */
-const PUT_RESOURCE = 'i18n.put-resource';
+const PUT_RESOURCE = 'leyyo.i18n.put-resource';
 /** The last segment of a catalog's topic. */
 export const CATALOG_EVENT = 'i18n-catalog-changed';
 /** The last segment of an entity's topic. */
@@ -15,7 +15,7 @@ export const BUNDLE_EVENT = 'i18n-bundle-changed';
  * Two names may meet on one topic; the message key carries the full name.
  */
 export interface TextTopics {
-  /** The command topic of resources sent by a service: `i18n.put-resource`. */
+  /** The command topic of resources sent by a service: `leyyo.i18n.put-resource`. */
   readonly putResource: string;
   /** `{catalog}.i18n-catalog-changed`. */
   catalog(name: string): string;

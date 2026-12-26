@@ -44,7 +44,6 @@ const heard: TextChangeNotice[] = [];
 let secret = '';
 let base = '';
 
-// Routes under /leyyo/ need an FQN in Leyyo's scope.
 // The texts of a small text server, as it produced them; `tenant=acme` gets its own wording.
 const catalogs = new Map<string, TextDoc>([
   ['company.p.Task#properties', { code: { tr: 'Görev no', en: 'Task no' } }],

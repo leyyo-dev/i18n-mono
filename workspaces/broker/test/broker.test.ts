@@ -131,7 +131,7 @@ describe('changes over a broker', () => {
           ),
       });
       for (const data of [null, 'text', [1]]) {
-        await broker.publish(textTopics.putResource, { key: 'x', data });
+        await broker.$leyyo.publish(textTopics.putResource, { key: 'x', data });
       }
       await until(
         () =>

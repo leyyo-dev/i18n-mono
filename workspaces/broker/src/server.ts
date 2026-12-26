@@ -119,7 +119,7 @@ class WaitingPuts implements Subscription {
       return;
     }
     try {
-      this._subscription = await this._broker.subscribe(this._options);
+      this._subscription = await this._broker.$leyyo.subscribe(this._options);
       log.info('the text puts are served now that the broker is back', {
         broker: this._broker.name,
       });
@@ -192,7 +192,7 @@ export interface TextPutTarget {
 }
 
 /**
- * Takes the resources services send over the broker (`i18n.put-resource`) and writes them, checked,
+ * Takes the resources services send over the broker (`leyyo.i18n.put-resource`) and writes them, checked,
  * with the target: `await serveTextPuts('main', store)`. A resource that breaks the model is
  * logged and dropped, never tried again. On an optional broker (`.optional()`) that is down, it
  * does not fail: it logs once and serves the puts once the broker is back.
@@ -226,7 +226,7 @@ export async function serveTextPuts(
     },
   };
   try {
-    return await broker.subscribe(options);
+    return await broker.$leyyo.subscribe(options);
   } catch (e) {
     if (!(e instanceof BrokerUnavailableError) || !connections.isOptional('broker', broker.name)) {
       throw e;

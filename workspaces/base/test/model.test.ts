@@ -168,6 +168,6 @@ describe('texts and topics', () => {
       textTopics.bundle('company.project.web-ui'),
       'company.project.web-ui.i18n-bundle-changed',
     );
-    assert.equal(textTopics.putResource, 'i18n.put-resource');
+    assert.equal(textTopics.putResource, 'leyyo.i18n.put-resource');
   });
 });

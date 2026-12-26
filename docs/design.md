@@ -162,12 +162,12 @@ changes (roadmap item [17] of leyyo/common-mono, done 2026-11-09).
 
 One topic per catalog, per entity and per bundle, so a service hears only what it listens to:
 
-| Topic                                | Key          | Data                                            |
-| ------------------------------------ | ------------ | ----------------------------------------------- |
-| `{catalog}.i18n-catalog-changed`     | catalog name | `{ catalogs: Record<Catalog, TextDoc> }`        |
-| `{entity}.i18n-resources-changed`    | entity       | `{ entity, values: Record<Resource, TextDoc> }` |
-| `{bundle}.i18n-bundle-changed`       | bundle name  | `{ bundle, catalogs: string[] }`                |
-| `i18n.put-resource` (command, `app`) | entity       | `{ entity, key, values }`                       |
+| Topic                                      | Key          | Data                                            |
+| ------------------------------------------ | ------------ | ----------------------------------------------- |
+| `{catalog}.i18n-catalog-changed`           | catalog name | `{ catalogs: Record<Catalog, TextDoc> }`        |
+| `{entity}.i18n-resources-changed`          | entity       | `{ entity, values: Record<Resource, TextDoc> }` |
+| `{bundle}.i18n-bundle-changed`             | bundle name  | `{ bundle, catalogs: string[] }`                |
+| `leyyo.i18n.put-resource` (command, `app`) | entity       | `{ entity, key, values }`                       |
 
 - A name becomes segments: `#` a dot, PascalCase kebab-case
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).

@@ -63,7 +63,7 @@ await serveTextPuts('main', store);
 | `{catalog}.i18n-catalog-changed`  | catalog name | `{ catalogs }`                    |
 | `{entity}.i18n-resources-changed` | entity       | `{ entity, values }`, 100 at most |
 | `{bundle}.i18n-bundle-changed`    | bundle name  | `{ bundle, catalogs }`            |
-| `i18n.put-resource`               | entity       | the resource a service sends      |
+| `leyyo.i18n.put-resource`         | entity       | the resource a service sends      |
 
 - A name becomes topic segments: `#` a dot, PascalCase kebab-case
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
