@@ -33,13 +33,14 @@ the hooks (`/leyyo/hooks/...`): they are Leyyo's own operations, not the applica
 2026-11-25; leyyo rule `nam.5`). The text server serves `/leyyo/i18n/texts` (reads),
 `/leyyo/i18n/catalogs`, `/leyyo/i18n/bundles` and `/leyyo/i18n/resources` (writes); a service
 serves its webhook under `/leyyo/i18n/changes/` (section 5.5). Until 2026-11-25 they were
-`/leyyo/texts`, `/leyyo/text-*` and `/leyyo/{catalogs,resources,bundles}`. leyyo/server lets only a
-class whose FQN starts with `leyyo.` serve a path under `/leyyo/` (`reservedPath`,
-`leyyo.http.reserved-path`), so the text server can't mount these routes with a controller of its
-own. When the external text server is built, leyyo ships a thin controller for them here (FQN
-`leyyo.i18n...`) that calls an interface the text server implements (read, write, languages);
-the text server binds its implementation and mounts that controller. It is only the routes, not
-the text server: resolution, store and change propagation stay outside leyyo.
+`/leyyo/texts`, `/leyyo/text-*` and `/leyyo/{catalogs,resources,bundles}`. The prefix
+marks the operation as Leyyo's, not the class that serves it (the user, 2026-12-26): leyyo/server
+lets a controller of any namespace serve the routes of a contract of Leyyo it extends (server-t771),
+so the text server mounts them with a controller of its own
+(`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends TextReadApi`). Each
+contract therefore has its FQN (`leyyo.i18n.TextReadApi`, ...). A route the controller adds itself
+under `/leyyo/` stays refused (`leyyo.http.reserved-path`). Resolution, store and change
+propagation stay outside leyyo.
 
 ## 2. The produced texts
 

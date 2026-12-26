@@ -83,6 +83,11 @@ Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-1
 | `TextBundleApi`   | `/leyyo/i18n/bundles`   | the same for bundles                                       |
 | `TextResourceApi` | `/leyyo/i18n/resources` | the same for the resources of an entity                    |
 
+A text server, an application of any namespace, serves them by extending them:
+`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends TextReadApi`
+(`@leyyo/server` 2.0.160 or later; not from a `@Lazy()` controller). The paths stay under `/leyyo/`; a
+route the class adds itself there is refused.
+
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
 `offset`: `GET /leyyo/i18n/texts/tr/bundles/company.project.web?tenant=velo&device=mobile`.
 

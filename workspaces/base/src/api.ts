@@ -1,4 +1,4 @@
-import { Field, Input, Output, type LanguageCode } from '@leyyo/core';
+import { Field, Fqn, Input, Output, type LanguageCode } from '@leyyo/core';
 import {
   Body,
   contract,
@@ -25,6 +25,7 @@ import type {
   TextValue,
 } from './types.ts';
 import type { TextCatalogType } from './text-catalog-type.ts';
+import { FQN } from './namespace.ts';
 
 /** Texts of one language by key (`TextPlain`), by name. */
 const PLAINS = 'Record<string, Record<string, string>>';
@@ -141,6 +142,7 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
  * left out of the answer. A service reads it through
  * `@leyyo/i18n-http`; the text server, an external service, serves it.
  */
+@Fqn(FQN)
 @HttpApi('/leyyo/i18n/texts')
 export class TextReadApi {
   /** The published languages, the default and the aliases, to resolve a language as the server does. */
@@ -240,6 +242,7 @@ export class TextChangeNoticeInput {
  * they are read again (`textWebhookApi` of `@leyyo/i18n-webhook`). Its prefix is the
  * application's; a call without a valid signature never reaches it.
  */
+@Fqn(FQN)
 @HttpApi('/leyyo/i18n')
 export class TextChangeApi {
   /** Something changed; an unknown `type` is taken and ignored, so a newer server never fails it. */
@@ -274,6 +277,7 @@ export class PutBundleInput {
 }
 
 /** Keeps the bundles of a text server. */
+@Fqn(FQN)
 @HttpApi('/leyyo/i18n/bundles')
 export class TextBundleApi {
   /** The bundles of the server, a page at a time (`limit`, `offset`), with their catalogs. */
@@ -344,6 +348,7 @@ export class PutCatalogInput {
 }
 
 /** Keeps the catalogs of a text server. */
+@Fqn(FQN)
 @HttpApi('/leyyo/i18n/catalogs')
 export class TextCatalogApi {
   /** The catalogs of the server, a page at a time (`limit`, `offset`), in every language. */
@@ -426,6 +431,7 @@ export class PutResourceInput {
 }
 
 /** Keeps the resources of a text server. */
+@Fqn(FQN)
 @HttpApi('/leyyo/i18n/resources')
 export class TextResourceApi {
   /** The resources of the entity, a page at a time (`limit`, `offset`), in every language. */

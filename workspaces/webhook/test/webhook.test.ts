@@ -75,7 +75,8 @@ const plainOf = (docs: Record<string, TextDoc>, language: string): Record<string
     Object.entries(docs).map(([n, d]) => [n, textResolver.plain(d, language, 'en')]),
   );
 
-@Fqn('leyyo.i18n.test.ReadController')
+// A text server is an application of any namespace, never of `leyyo.`.
+@Fqn('velo.texts.ReadController')
 @Controller()
 class ReadController extends TextReadApi {
   override languages(): Promise<TextLanguageMap> {
@@ -125,7 +126,7 @@ class ReadController extends TextReadApi {
   }
 }
 
-@Fqn('leyyo.i18n.test.ResourceController')
+@Fqn('velo.texts.ResourceController')
 @Controller()
 class ResourceController extends TextResourceApi {
   override put(input: PutResourceInput): Promise<TextResource> {
