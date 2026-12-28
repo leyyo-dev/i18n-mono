@@ -5,10 +5,10 @@ const POSITIVE = ['maxLocalEntries', 'foundTtlSeconds', 'missingTtlSeconds', 'la
 
 /**
  * The text client of a service (`I18N_CLIENT_*`): the size of its local cache and how long texts
- * are kept. What `textClient.configure` gives in code wins over it; every value is a whole number
+ * are kept. What `i18nClient.configure` gives in code wins over it; every value is a whole number
  * of 1 or more, else the config load fails.
  */
-@Config('leyyo.i18n.TextClientConfig', {
+@Config('leyyo.i18n.I18nClientConfig', {
   prefix: 'I18N_CLIENT',
   validate: (values) => {
     for (const name of POSITIVE) {
@@ -29,10 +29,10 @@ const POSITIVE = ['maxLocalEntries', 'foundTtlSeconds', 'missingTtlSeconds', 'la
     return true;
   },
 })
-export class TextClientConfig {
+export class I18nClientConfig {
   /**
    * The entries the local cache of the pod keeps at most (`I18N_CLIENT_MAX_LOCAL_ENTRIES`), 50,000
-   * by default; `maxLocalEntries` of `textClient.configure` wins over it.
+   * by default; `maxLocalEntries` of `i18nClient.configure` wins over it.
    */
   @Field('leyyo.core.Integer')
   maxLocalEntries = 50_000;

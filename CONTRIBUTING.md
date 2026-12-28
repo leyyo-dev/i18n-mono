@@ -13,7 +13,7 @@ a CI runs needs it.
   condition (tsconfig `customConditions`, Vitest `resolve.conditions`), in builds to `dist/`.
   Every Leyyo monorepo has its own condition, so packages of another one resolve to their `dist/`.
 - Code two workspaces share lives in the base `@leyyo/i18n` (the leyyo `mon.3.11`), never in a
-  copy or behind a dependency on another non-base workspace: `textHttpAuth` serves
+  copy or behind a dependency on another non-base workspace: `i18nHttpAuth` serves
   `@leyyo/i18n-http` and the webhook notifier, which needs `@leyyo/i18n-http` only for its tests.
 
 ## Code
@@ -39,7 +39,7 @@ package's `src/leyyo/namespace.ts` (`FQN.of('X')`, prefix `leyyo.i18n`), made wi
   sources only: it is skipped under `dist` (`test.skipIf(IS_DIST)` / `describe.skipIf(IS_DIST)`)
   and loads the module with `await import(...)` in a `beforeAll` or in the test, never with a
   static import, which would register the package's classes a second time beside the built copy
-  (`FQN "…" is already used`); see `TextCache` in `workspaces/client/test/client.test.ts`
+  (`FQN "…" is already used`); see `I18nCache` in `workspaces/client/test/client.test.ts`
   (2026-12-23).
 
 ## Before committing

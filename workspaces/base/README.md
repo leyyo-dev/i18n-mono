@@ -37,7 +37,7 @@ The texts as the text server produced them (see `docs/design.md` of the reposito
 them is its own business:
 
 - **Catalogs**, loaded whole by services: `{ name, type, values }`. The name is an FQN with an
-  optional part (`company.project.Task#properties`); `type` is one of `TextCatalogTypeItems`; a
+  optional part (`company.project.Task#properties`); `type` is one of `I18nCatalogTypeItems`; a
   value is a text in its languages.
 - **Resources**, the text fields of one record, read record by record: `{ entity, key, values }`;
   `key` is the record's identity in the company's own format (`3425678|03`).
@@ -45,15 +45,15 @@ them is its own business:
 - `inherits`, `$ref` and `variations` are refused: they are the text server's own.
 
 ```ts
-import { textCheck, textLanguages, textResolver } from '@leyyo/i18n';
+import { i18nCheck, i18nLanguages, i18nResolver } from '@leyyo/i18n';
 
-const catalog = textCheck.catalog(body); // InvalidTextError names the path and the reason
-const tr = textResolver.plain(catalog.values, 'tr', 'en'); // one language, else the default
+const catalog = i18nCheck.catalog(body); // InvalidI18nError names the path and the reason
+const tr = i18nResolver.plain(catalog.values, 'tr', 'en'); // one language, else the default
 ```
 
 ## Catalog files
 
-Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-12):
+Every export and import of a catalog has one shape (`I18nCatalogFile`, 2026-11-12):
 
 ```json
 {
@@ -65,36 +65,36 @@ Every export and import of a catalog has one shape (`TextCatalogFile`, 2026-11-1
 ```
 
 - `version` is the major and minor of `@leyyo/i18n` that wrote it; a file of another one is
-  refused (`TextFileVersionError`). `name` is the catalog's unique name, `type` one of
-  `TextCatalogTypeItems`, `data` its values; an empty text is one not written yet.
-- `textCatalogFiles.of(catalog)` writes one, `.read(json)` reads and checks it (empty texts left
+  refused (`I18nFileVersionError`). `name` is the catalog's unique name, `type` one of
+  `I18nCatalogTypeItems`, `data` its values; an empty text is one not written yet.
+- `i18nCatalogFiles.of(catalog)` writes one, `.read(json)` reads and checks it (empty texts left
   out), `.merge(current, incoming)` adds only the texts the current catalog lacks and never
   overwrites one, answering what it added (i18n-t36).
-- `leyyo texts export --languages en,tr` of leyyo/cli-mono writes the files of a project from its
-  sources and its `assets/i18n`; `leyyo texts send <dir> --url <text server>` merges them into the
+- `leyyo sync i18n --out <dir> --languages en,tr` of leyyo/cli-mono writes the files of a project from its
+  sources and its `assets/i18n`; `leyyo sync i18n --url <text server>` adds the texts it lacks to the
   text server's catalogs. Run by a developer or a pipeline once per release, never by a service.
 
 ## The contracts
 
 | Contract          | Base path               | What it does                                               |
 | ----------------- | ----------------------- | ---------------------------------------------------------- |
-| `TextReadApi`     | `/leyyo/i18n/texts`     | bundles, catalogs, resources by key, a page, the languages |
-| `TextCatalogApi`  | `/leyyo/i18n/catalogs`  | lists, reads, writes and removes catalogs                  |
-| `TextBundleApi`   | `/leyyo/i18n/bundles`   | the same for bundles                                       |
-| `TextResourceApi` | `/leyyo/i18n/resources` | the same for the resources of an entity                    |
+| `I18nReadApi`     | `/leyyo/i18n/read`      | bundles, catalogs, resources by key, a page, the languages |
+| `I18nCatalogApi`  | `/leyyo/i18n/catalogs`  | lists, reads, writes and removes catalogs                  |
+| `I18nBundleApi`   | `/leyyo/i18n/bundles`   | the same for bundles                                       |
+| `I18nResourceApi` | `/leyyo/i18n/resources` | the same for the resources of an entity                    |
 
 A text server, an application of any namespace, serves them by extending them:
-`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends TextReadApi`
+`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends I18nReadApi`
 (`@leyyo/server` 2.0.160 or later; not from a `@Lazy()` controller). The paths stay under `/leyyo/`; a
 route the class adds itself there is refused.
 
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
-`offset`: `GET /leyyo/i18n/texts/tr/bundles/company.project.web?tenant=velo&device=mobile`.
+`offset`: `GET /leyyo/i18n/read/tr/bundles/company.project.web?tenant=velo&device=mobile`.
 
 ## Request headers
 
-`textHttpAuth` makes the headers of every request of the HTTP channels (`httpTextReader`,
-`httpTextSender` of `@leyyo/i18n-http`) and of the webhook notifier: `apiKey(key, header?)` puts
+`i18nHttpAuth` makes the headers of every request of the HTTP channels (`httpI18nReader`,
+`httpI18nSender` of `@leyyo/i18n-http`) and of the webhook notifier: `apiKey(key, header?)` puts
 an API key in `Api-Key`; `resolve(headers)` refuses a header the channel writes itself
 (`Content-Type`, `Content-Length`, `Host`: `leyyo.i18n.http.reserved-header`).
 
@@ -102,8 +102,8 @@ an API key in `Api-Key`; `resolve(headers)` refuses a header the channel writes 
 
 | Class                      | Status | When                                                                 |
 | -------------------------- | ------ | -------------------------------------------------------------------- |
-| `InvalidTextError`         | 422    | a catalog, bundle or resource breaks the model                       |
+| `InvalidI18nError`         | 422    | a catalog, bundle or resource breaks the model                       |
 | `UnknownLanguageError`     | 422    | a text is written in a language that is not a code of ISO 639-1      |
 | `LanguageNotEditableError` | 422    | a text is written in a known language the server does not take       |
-| `TextFileVersionError`     | 422    | a catalog file was written by another major or minor of this package |
-| `TextNotFoundError`        | 404    | a catalog, bundle or resource does not exist                         |
+| `I18nFileVersionError`     | 422    | a catalog file was written by another major or minor of this package |
+| `I18nNotFoundError`        | 404    | a catalog, bundle or resource does not exist                         |

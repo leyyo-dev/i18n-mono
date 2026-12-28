@@ -1,3 +1,3 @@
 import './leyyo/guard.ts';
 
-export { textCacheOf } from './text-cache-of.ts';
+export { i18nCacheOf } from './i18n-cache-of.ts';

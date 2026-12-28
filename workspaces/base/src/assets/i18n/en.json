@@ -1,5 +1,5 @@
 {
-  "leyyo.i18n.TextCatalogType": {
+  "leyyo.i18n.I18nCatalogType": {
     "enum": "Enum",
     "errors": "Errors",
     "entity": "Entity",
@@ -7,15 +7,15 @@
     "actions": "Actions",
     "catalog": "Catalog"
   },
-  "leyyo.i18n.TextSourceMode": {
+  "leyyo.i18n.I18nSourceMode": {
     "server": "Text server",
     "app": "Application"
   },
   "leyyo.i18n.error": {
-    "InvalidTextError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
-    "TextNotFoundError": "The text {{kind}} {{name}} does not exist",
+    "InvalidI18nError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
+    "I18nNotFoundError": "The text {{kind}} {{name}} does not exist",
     "UnknownLanguageError": "The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}",
     "LanguageNotEditableError": "The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable",
-    "TextFileVersionError": "The text file {{name}} has version {{version}}, not {{expected}}"
+    "I18nFileVersionError": "The text file {{name}} has version {{version}}, not {{expected}}"
   }
 }

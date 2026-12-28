@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.12 (2026-12-28)
+
+I18n replaces Text in every name, reads stand at /leyyo/i18n/read, catalog files go through leyyo sync i18n (i18n-150, cli-1088)
+
 ## 2.0.11 (2026-12-28)
 
 the leyyo files stand in src/leyyo/ and names are FQN.of (fil.2); the system files are the ones every repository shares (tol.3.1); every lint rule of leyyo is on

@@ -6,7 +6,7 @@ import {
   languageTags,
   testResets,
 } from '@leyyo/core';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 
 /** How a custom locale is registered: `locales.register('en-x-foo-bar', { parent: 'en' })`. */
 export interface LocaleOptions {
@@ -83,7 +83,7 @@ export interface Locales {
   /**
    * Makes the locales the language policy of leyyo/core (`languagePolicy.use`), so
    * `callLanguage.set` and every transport take them, and the fallback chain of the texts of
-   * `@leyyo/common-i18n` (`texts.useFallback`), after checking that every language of the text
+   * `@leyyo/common-i18n` (`i18n.useFallback`), after checking that every language of the text
    * files is a canonical tag, and a custom one is registered.
    * @throws {DeveloperError} `leyyo.i18n.locale-file` for a text file of another name,
    * `leyyo.core.language-policy.repeated` when another policy is in use.
@@ -199,7 +199,7 @@ class LocalesImpl implements Locales {
   }
 
   attach(): void {
-    for (const language of texts.languages) {
+    for (const language of i18n.languages) {
       const canonical = this._parse(language);
       const isRegistered =
         canonical !== undefined &&
@@ -222,7 +222,7 @@ class LocalesImpl implements Locales {
       }
     }
     languagePolicy.use(this._policy);
-    texts.useFallback((language) => this.chain(language));
+    i18n.useFallback((language) => this.chain(language));
     this._isAttached = true;
   }
 
@@ -275,7 +275,7 @@ class LocalesImpl implements Locales {
     this._allowed = undefined;
     this._isSealed = false;
     if (this._isAttached) {
-      texts.useFallback(undefined);
+      i18n.useFallback(undefined);
       languagePolicy.$testReset();
       this._isAttached = false;
     }

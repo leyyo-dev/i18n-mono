@@ -1,5 +1,5 @@
 import { $leyyoAslFields, asl, DeveloperError, token, type AslField } from '@leyyo/core';
-import type { TextVariations } from '@leyyo/i18n';
+import type { I18nVariations } from '@leyyo/i18n';
 import { FQN } from './leyyo/namespace.ts';
 
 /** A dimension ready to read: the fields of its name and the path inside their value. */
@@ -12,7 +12,7 @@ interface Dimension {
 /** The variations one call read, kept in its context; read again while a field was unset. */
 interface CallVariations {
   readonly owner: ContextVariations;
-  readonly variations: TextVariations;
+  readonly variations: I18nVariations;
   readonly isComplete: boolean;
 }
 
@@ -66,7 +66,7 @@ export class ContextVariations {
   }
 
   /** The variations of the running call; none outside a call. A field that is unset gives none. */
-  read(): TextVariations {
+  read(): I18nVariations {
     if (!asl.isActive) {
       return {};
     }

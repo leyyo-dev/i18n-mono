@@ -44,9 +44,9 @@ npm install @leyyo/i18n-cache @leyyo/i18n-client @leyyo/cache @leyyo/core
 ```
 
 ```ts
-import { textCacheOf } from '@leyyo/i18n-cache';
+import { i18nCacheOf } from '@leyyo/i18n-cache';
 
-textClient.configure({ mode: 'server', reader, cache: textCacheOf('main') });
+i18nClient.configure({ mode: 'server', reader, cache: i18nCacheOf('main') });
 ```
 
 - The cache is given as itself or by the name it was attached under (`main` by default), found

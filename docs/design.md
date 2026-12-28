@@ -13,7 +13,7 @@ are only the contract it serves and the side of the services:
 
 | Package               | What it is                                                                                                                                                       |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@leyyo/i18n`         | the produced texts (catalog, bundle, resource), their checks, languages, topics, the HTTP contract and the request headers of the HTTP channels (`textHttpAuth`) |
+| `@leyyo/i18n`         | the produced texts (catalog, bundle, resource), their checks, languages, topics, the HTTP contract and the request headers of the HTTP channels (`i18nHttpAuth`) |
 | `@leyyo/i18n-client`  | the client of a service: modes, cache-aside, changes applied, a source of `@leyyo/common-i18n`                                                                   |
 | `@leyyo/i18n-http`    | the HTTP channel of the client: reading the server, sending resources                                                                                            |
 | `@leyyo/i18n-cache`   | the shared cache of the client over `@leyyo/cache`                                                                                                               |
@@ -30,17 +30,26 @@ The texts a package ships in its own `assets/i18n` stay as they are (the leyyo `
 
 The routes of the contract stay under `/leyyo/i18n/`, the area of i18n below Leyyo's prefix, like
 the hooks (`/leyyo/hooks/...`): they are Leyyo's own operations, not the application's (the user,
-2026-11-25; leyyo rule `nam.5`). The text server serves `/leyyo/i18n/texts` (reads),
+2026-11-25; leyyo rule `nam.5`). The text server serves `/leyyo/i18n/read` (reads),
 `/leyyo/i18n/catalogs`, `/leyyo/i18n/bundles` and `/leyyo/i18n/resources` (writes); a service
-serves its webhook under `/leyyo/i18n/changes/` (section 5.5). Until 2026-11-25 they were
-`/leyyo/texts`, `/leyyo/text-*` and `/leyyo/{catalogs,resources,bundles}`. The prefix
+serves its webhook under `/leyyo/i18n/changes/` (section 5.5). The prefix
 marks the operation as Leyyo's, not the class that serves it (the user, 2026-12-26): leyyo/server
 lets a controller of any namespace serve the routes of a contract of Leyyo it extends (server-t771),
 so the text server mounts them with a controller of its own
-(`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends TextReadApi`). Each
-contract therefore has its FQN (`leyyo.i18n.TextReadApi`, ...). A route the controller adds itself
+(`@Fqn('velo.texts.ReadController') @Controller() class ReadController extends I18nReadApi`). Each
+contract therefore has its FQN (`leyyo.i18n.I18nReadApi`, ...). A route the controller adds itself
 under `/leyyo/` stays refused (`leyyo.http.reserved-path`). Resolution, store and change
 propagation stay outside leyyo.
+
+### 1.2 The names start with `I18n`
+
+What the packages export starts with `I18n` / `i18n` (`I18nCatalog`, `i18nClient`, `i18nHub`,
+`I18nNotFoundError`), never with `Text` (the user, 2026-12-28): `text` is the plain text of a field
+in leyyo (`leyyo.core.PlainText`), so a `TextCatalog` read as something else. A word that means the
+text itself stays: the methods that answer plain texts (`catalogTexts`, `resourceTexts`,
+`pickTexts`), the `texts` of a resource in a list, and the text server in prose. The reader of
+`@leyyo/common-i18n` follows the rule since the same day (the user): `i18n.find(...)`,
+`RemoteI18nSource`, no `texts`.
 
 ## 2. The produced texts
 
@@ -65,13 +74,13 @@ own business.
 ### 2.1 Catalog files
 
 Decided with the user on 2026-11-12: every export and import of a catalog is one file of the shape
-`{ version, name, type, data }` (`TextCatalogFile`). `version` is the major and minor of
+`{ version, name, type, data }` (`I18nCatalogFile`). `version` is the major and minor of
 `@leyyo/i18n` (the text server is not in leyyo; the contract package stands for it), and a reader
-refuses another one (`TextFileVersionError`); `type` keeps the catalog types of the table above;
+refuses another one (`I18nFileVersionError`); `type` keeps the catalog types of the table above;
 `data` is the catalog's values, an empty text one still to write. A project's files are written by
-`leyyo texts export` of leyyo/cli-mono (from the asset texts of its packages and their manifest:
-error classes, literals and enums, entity fields) and sent by `leyyo texts send`, which adds only
-the texts the text server lacks (`textCatalogFiles.merge`) and never overwrites one; a developer or
+`leyyo sync i18n --out <dir>` of leyyo/cli-mono (from the asset texts of its packages and their manifest:
+error classes, literals and enums, entity fields) and sent by `leyyo sync i18n`, which adds only
+the texts the text server lacks (`i18nCatalogFiles.merge`) and never overwrites one; a developer or
 a pipeline runs them once per release, never a service at start (2026-11-10).
 
 ## 3. Variations
@@ -84,21 +93,21 @@ variations in its cache; the text server applies them. `lang`, `language`, `name
 
 ## 4. Reads
 
-The read routes (`TextReadApi`, `/leyyo/i18n/texts`) take several names at once and give either every
+The read routes (`I18nReadApi`, `/leyyo/i18n/read`) take several names at once and give either every
 language or one:
 
-| Route                                                | Gives                                    |
-| ---------------------------------------------------- | ---------------------------------------- |
-| `GET /leyyo/i18n/texts/bundles?names=a&names=b`      | `Record<Catalog, TextDoc>`               |
-| `GET /leyyo/i18n/texts/{language}/bundles?names=…`   | `Record<Catalog, TextPlain>`             |
-| `GET /leyyo/i18n/texts/catalogs?names=…`             | `Record<Catalog, TextDoc>`               |
-| `GET /leyyo/i18n/texts/{language}/catalogs?names=…`  | `Record<Catalog, TextPlain>`             |
-| `POST /leyyo/i18n/texts/resources/{entity}/pick`     | `Record<Resource, TextDoc>`, body `keys` |
-| `POST /leyyo/i18n/texts/{language}/resources/…/pick` | `Record<Resource, TextPlain>`            |
-| `GET /leyyo/i18n/texts/resources/{entity}`           | a page of `{ key, values: TextDoc }`     |
+| Route                                               | Gives                                    |
+| --------------------------------------------------- | ---------------------------------------- |
+| `GET /leyyo/i18n/read/bundles?names=a&names=b`      | `Record<Catalog, I18nDoc>`               |
+| `GET /leyyo/i18n/read/{language}/bundles?names=…`   | `Record<Catalog, I18nPlain>`             |
+| `GET /leyyo/i18n/read/catalogs?names=…`             | `Record<Catalog, I18nDoc>`               |
+| `GET /leyyo/i18n/read/{language}/catalogs?names=…`  | `Record<Catalog, I18nPlain>`             |
+| `POST /leyyo/i18n/read/resources/{entity}/pick`     | `Record<Resource, I18nDoc>`, body `keys` |
+| `POST /leyyo/i18n/read/{language}/resources/…/pick` | `Record<Resource, I18nPlain>`            |
+| `GET /leyyo/i18n/read/resources/{entity}`           | a page of `{ key, values: I18nDoc }`     |
 
-- `TextDoc` is `Record<key, Record<LanguageCode, string>>`, as the server produced it for the
-  variations of the read; `TextPlain` is `Record<key, string>` of one language.
+- `I18nDoc` is `Record<key, Record<LanguageCode, string>>`, as the server produced it for the
+  variations of the read; `I18nPlain` is `Record<key, string>` of one language.
 - The bundles of a read are flattened: a catalog in two of them comes once. A name that does not
   exist is left out of the answer (the client caches it as missing).
 - The variations of a read are every query key but the reserved ones, with all their values
@@ -106,7 +115,7 @@ language or one:
 
 ## 5. Services: the client
 
-A service reads the texts through `textClient` of `@leyyo/i18n-client`, with a reader, a sender
+A service reads the texts through `i18nClient` of `@leyyo/i18n-client`, with a reader, a sender
 and a shared cache from the channel packages.
 
 ### 5.1 Source mode
@@ -142,8 +151,8 @@ The server tells of every change; a service hears it by broker or by webhook:
   are read again on their next use.
 - A removed catalog or resource is sent as `{}`.
 - Resources go per entity, at most 100 per message.
-- Every change is checked before it is used (`textCheck.catalogsChange`, `.resourcesChange`,
-  `.bundleChange` of `@leyyo/i18n`, also inside `textClient.apply*`): catalog names, language codes
+- Every change is checked before it is used (`i18nCheck.catalogsChange`, `.resourcesChange`,
+  `.bundleChange` of `@leyyo/i18n`, also inside `i18nClient.apply*`): catalog names, language codes
   and keys follow their rules, and a key is never `__proto__`, `constructor` or `prototype`. A
   webhook answers a malformed change with 422; the hub logs and drops a malformed message, since
   delivering it again never makes it valid (2026-11-14). The client builds the texts of
@@ -151,10 +160,10 @@ The server tells of every change; a service hears it by broker or by webhook:
 
 ### 5.3.1 The texts of `@leyyo/common-i18n`
 
-`textClient.source(bundles, { isLive })` is a remote source of `@leyyo/common-i18n`: a catalog
+`i18nClient.source(bundles, { isLive })` is a remote source of `@leyyo/common-i18n`: a catalog
 becomes the root of the leyyo `txt` rule (`{project}#errors` → `{project}.error`, an entity's
 `#meta` / `#properties` / `#actions` → the entity's root under `meta` / `property` / `actions`), so
-`errorTexts` and `texts.find` see the texts of the server over the files of the packages. A live
+`errorI18n` and `i18n.find` see the texts of the server over the files of the packages. A live
 source (off by default) asks common-i18n to load again when one of its catalogs or bundles
 changes (roadmap item [17] of leyyo/common-mono, done 2026-11-09).
 
@@ -164,15 +173,15 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 
 | Topic                                      | Key          | Data                                            |
 | ------------------------------------------ | ------------ | ----------------------------------------------- |
-| `{catalog}.i18n-catalog-changed`           | catalog name | `{ catalogs: Record<Catalog, TextDoc> }`        |
-| `{entity}.i18n-resources-changed`          | entity       | `{ entity, values: Record<Resource, TextDoc> }` |
+| `{catalog}.i18n-catalog-changed`           | catalog name | `{ catalogs: Record<Catalog, I18nDoc> }`        |
+| `{entity}.i18n-resources-changed`          | entity       | `{ entity, values: Record<Resource, I18nDoc> }` |
 | `{bundle}.i18n-bundle-changed`             | bundle name  | `{ bundle, catalogs: string[] }`                |
 | `leyyo.i18n.put-resource` (command, `app`) | entity       | `{ entity, key, values }`                       |
 
 - A name becomes segments: `#` a dot, PascalCase kebab-case
   (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
   Two names may meet on one topic; the key carries the full name and the client drops the others.
-- A service hears them through the hub of `@leyyo/core` (2026-11-10): `textHub` of
+- A service hears them through the hub of `@leyyo/core` (2026-11-10): `i18nHub` of
   `@leyyo/i18n-client` needs every topic once (`hub.need('i18n', ...)`, every pod) and counts who
   wants it: a catalog listened to alone and through a bundle is one need (the second is passive),
   its message updates the cache once and calls each listener once. When a bundle drops the catalog
@@ -184,15 +193,15 @@ One topic per catalog, per entity and per bundle, so a service hears only what i
 ### 5.5 Webhook
 
 The webhook runs on `@leyyo/webhook` (the user, 2026-11-26): the text server emits a message per
-change (`webhookTextNotifier({ owner, ... })`), which `@leyyo/webhook` keeps, signs (Standard
+change (`webhookI18nNotifier({ owner, ... })`), which `@leyyo/webhook` keeps, signs (Standard
 Webhooks) and tries again until the service answers; the service mounts one route,
-`POST /leyyo/i18n/changes` (`TextChangeApi`, the prefix is the application's), checked by
+`POST /leyyo/i18n/changes` (`I18nChangeApi`, the prefix is the application's), checked by
 `@VerifyWebhook` of `@leyyo/webhook-receiver` with the secret of its endpoint at the text server.
 
 A notice names what changed and carries no texts (the user, 2026-11-26): `@leyyo/webhook` keeps no
-order (a retried message may come after a later one) and caps a body at 256 KB, and a `TextDoc` has
+order (a retried message may come after a later one) and caps a body at 256 KB, and an `I18nDoc` has
 no revision, so a late full catalog could overwrite a newer one. The service clears the named texts
-(`textClient.forget`) and reads them again from the server when they are next used; a late or
+(`i18nClient.forget`) and reads them again from the server when they are next used; a late or
 repeated notice clears again and never brings back older texts.
 
 | Type                     | `data`                       | Clears                                                      |
@@ -202,7 +211,7 @@ repeated notice clears again and never brings back older texts.
 | `i18n.bundle-changed`    | `{ bundle }`                 | the list of the bundle's catalogs                           |
 
 - A catalog the service wants both alone and through a bundle is named once.
-- The webhook fails closed: `textWebhookApi({ secrets })` does not open without `secrets`, a call
+- The webhook fails closed: `i18nWebhookApi({ secrets })` does not open without `secrets`, a call
   without a valid signature is answered with 401 before its body is read, and a notice whose data
   breaks the model with 422. A notice of a type it does not know is taken (204) and ignored, so a
   newer server never fails it. A notice repeated with its `webhook-id` runs once.
@@ -221,7 +230,7 @@ without it never gets a 422 that shows the shape of a change (2026-11-15, signat
 A webhook reaches one pod. It clears the shared cache and the local cache of that pod; a shared
 cache alone does not reach the local caches of the other pods, which keep the old texts until they
 expire (10 minutes, 5 for a missing text). Every pod clears at once only through the hub: the
-service relays the change on the text topics (`brokerTextNotifier` in `onChange` of the webhook,
+service relays the change on the text topics (`brokerI18nNotifier` in `onChange` of the webhook,
 with the texts read again)
 or the text server publishes on a broker; the hub of `@leyyo/core` only hears topics, so the
 webhook cannot publish by itself (2026-11-15).
@@ -234,7 +243,7 @@ resource keys (product ids) may come from requests (2026-11-15).
 
 Decided 2026-11-09 (roadmap item [18] of leyyo/common-mono). A language is a code of ISO 639-1
 (`LanguageCode` of `@leyyo/core`, 183 codes); regions, scripts and custom locales are the business
-of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `textLanguages` of
+of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `i18nLanguages` of
 `@leyyo/i18n` checks and applies them.
 
 | Setting       | Rule                                                | Where it acts                                  |
@@ -257,7 +266,7 @@ of `@leyyo/i18n-locale` (section 7). A text server sets them at start; `textLang
   ICU MessageFormat nor an object of forms per plural category. A text that differs by a count is
   built by its editor as Mustache conditions over the count (`{{#isOne}}...{{/isOne}}`), with the
   count's cases given by the caller.
-- `GET /leyyo/i18n/texts/languages` gives `{ publishable, default, aliases }`; the client resolves a
+- `GET /leyyo/i18n/read/languages` gives `{ publishable, default, aliases }`; the client resolves a
   language with it before a plain read, so `az` and `tr` share their cache.
 
 ## 7. Locales
@@ -318,7 +327,7 @@ that installs and attaches the package gets locales (thin core, growing edges).
 - The call holds both: `callLanguage.set(tag)` of leyyo/core (4.1.218; `setLocale` is gone) writes
   the accepted tag as the locale (`leyyo.core.Call.locale`) and its language (`zh` for
   `zh-Hant-TW`). Code that does not use the package keeps reading `callLanguage.value`, the
-  language; texts (`texts.find`), error texts, the template helpers and `Content-Language` of
+  language; texts (`i18n.find`), error texts, the template helpers and `Content-Language` of
   leyyo/server-mono, graphql-mono, grpc-mono and websocket-mono read `callLanguage.locale`, which
   is the language when no locale was set.
 - Formatting: `Intl` takes the full locale and ignores its private-use part (`pt-BR-x-legal`
@@ -332,12 +341,12 @@ A locale's texts are a layer over its language, never a copy of it:
   (`assets/i18n/pt-BR.json`, `assets/i18n/en-x-foo-bar.json`), holding only the texts that differ.
   `@leyyo/common-i18n` reads every file as the texts of its name already; `locales.attach()`
   checks that every name is a canonical tag and a custom one is registered
-  (`leyyo.i18n.locale-file`), and sets the fallback chain of `texts` (`texts.useFallback`, the one
-  seam added to `@leyyo/common-i18n`), so `texts.find` and `texts.entries` take each text from the
+  (`leyyo.i18n.locale-file`), and sets the fallback chain of `i18n` (`i18n.useFallback`, the one
+  seam added to `@leyyo/common-i18n`), so `i18n.find` and `i18n.entries` take each text from the
   first locale of the chain that has it.
 - In the text store: a text's languages hold locales as further keys
-  (`{ "pt": "Código", "pt-BR": "Cód." }`); `textCheck` takes the private-use form too. The
-  languages of a text server (`textLanguages`: `editable`, `publishable`) stay on ISO 639-1 until
+  (`{ "pt": "Código", "pt-BR": "Cód." }`); `i18nCheck` takes the private-use form too. The
+  languages of a text server (`i18nLanguages`: `editable`, `publishable`) stay on ISO 639-1 until
   the external text server takes locales.
 
 ## 8. Open

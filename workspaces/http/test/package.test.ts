@@ -5,17 +5,17 @@ import { testMatch } from '@leyyo/core/testing';
 describe('package', () => {
   test('[i18n-t80] loads; reading and sending are tested end to end in @leyyo/i18n-webhook', async () => {
     const http = await import('@leyyo/i18n-http');
-    assert.equal(typeof http.httpTextReader('texts').catalogs, 'function');
-    assert.equal(typeof http.httpTextSender('texts').send, 'function');
+    assert.equal(typeof http.httpI18nReader('texts').catalogs, 'function');
+    assert.equal(typeof http.httpI18nSender('texts').send, 'function');
   });
 });
 
 describe('headers', () => {
-  test('[i18n-t81] come from textHttpAuth of the base @leyyo/i18n; the channel does not export it', async () => {
+  test('[i18n-t81] come from i18nHttpAuth of the base @leyyo/i18n; the channel does not export it', async () => {
     const http: Record<string, unknown> = await import('@leyyo/i18n-http');
-    const { textHttpAuth } = await import('@leyyo/i18n');
-    assert.equal(http['textHttpAuth'], undefined);
-    testMatch.same(await textHttpAuth.resolve(textHttpAuth.apiKey('k1')), { 'Api-Key': 'k1' });
+    const { i18nHttpAuth } = await import('@leyyo/i18n');
+    assert.equal(http['i18nHttpAuth'], undefined);
+    testMatch.same(await i18nHttpAuth.resolve(i18nHttpAuth.apiKey('k1')), { 'Api-Key': 'k1' });
   });
 });
 
@@ -24,7 +24,7 @@ describe('answers of the text server', () => {
     const { provider } = await import('@leyyo/core');
     const { HttpClient, HttpClientBodyError } = await import('@leyyo/http');
     const { MemoryHttpClientProvider } = await import('@leyyo/http/testing');
-    const { httpTextReader } = await import('@leyyo/i18n-http');
+    const { httpI18nReader } = await import('@leyyo/i18n-http');
     let body = 'null';
     MemoryHttpClientProvider.create()
       .client({ timeoutMs: 1000 })
@@ -35,7 +35,7 @@ describe('answers of the text server', () => {
       }))
       .attach();
     try {
-      const reader = httpTextReader(new HttpClient({ baseUrl: 'https://texts' }));
+      const reader = httpI18nReader(new HttpClient({ baseUrl: 'https://texts' }));
       for (const given of ['null', '"leyyo.core.PlainText"', '[1]']) {
         body = given;
         await assert.rejects(reader.catalogs(['a'], {}), HttpClientBodyError);

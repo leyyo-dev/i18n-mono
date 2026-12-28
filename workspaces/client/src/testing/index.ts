@@ -1,18 +1,18 @@
-import type { TextNotifier } from '@leyyo/i18n';
-import type { TextReader } from '../channels.ts';
-import { textClient } from '../text-client.ts';
+import type { I18nNotifier } from '@leyyo/i18n';
+import type { I18nReader } from '../channels.ts';
+import { i18nClient } from '../i18n-client.ts';
 
 /**
- * A notifier of the text server that applies every change to `textClient` of this process, with
+ * A notifier of the text server that applies every change to `i18nClient` of this process, with
  * no broker or webhook between them (the leyyo `prv.6.10` rule):
- * `textServer.notify(clientTextNotifier())`.
+ * `i18nServer.notify(clientI18nNotifier())`.
  */
-export function clientTextNotifier(): TextNotifier {
+export function clientI18nNotifier(): I18nNotifier {
   return {
     name: 'client',
-    catalogsChanged: (change) => textClient.applyCatalogs({ catalogs: change.catalogs }),
-    resourcesChanged: (change) => textClient.applyResources(change),
-    bundleChanged: (change) => textClient.applyBundle(change),
+    catalogsChanged: (change) => i18nClient.applyCatalogs({ catalogs: change.catalogs }),
+    resourcesChanged: (change) => i18nClient.applyResources(change),
+    bundleChanged: (change) => i18nClient.applyBundle(change),
   };
 }
 
@@ -20,7 +20,7 @@ export function clientTextNotifier(): TextNotifier {
  * A reader of the text server for tests: Turkish and English published, English the default, no
  * aliases, and nothing found, except what `overrides` answers.
  */
-export function textReaderOf(overrides: Partial<TextReader> = {}): TextReader {
+export function i18nReaderOf(overrides: Partial<I18nReader> = {}): I18nReader {
   return {
     languages: () => Promise.resolve({ publishable: ['tr', 'en'], default: 'en', aliases: {} }),
     bundles: () => Promise.resolve({}),

@@ -1,3 +1,3 @@
 import './leyyo/guard.ts';
 
-export { brokerTextSender } from './text-sender.ts';
+export { brokerI18nSender } from './i18n-sender.ts';

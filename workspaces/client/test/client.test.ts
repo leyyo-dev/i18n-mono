@@ -6,45 +6,45 @@ import {
   defineAslRules,
   DeveloperError,
   ErrorDef,
-  errorTexts,
+  errorI18n,
   hub,
   ServiceUnavailableError,
   UnprocessableContentError,
   type HubTopics,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
-import { texts } from '@leyyo/common-i18n';
-import { InvalidTextError, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
+import { i18n } from '@leyyo/common-i18n';
+import { InvalidI18nError, type I18nDoc, type I18nLanguageMap, type I18nPlain } from '@leyyo/i18n';
 import {
-  textClient,
-  textHub,
-  type TextQuery,
-  type TextReader,
-  type TextSharedCache,
+  i18nClient,
+  i18nHub,
+  type I18nQuery,
+  type I18nReader,
+  type I18nSharedCache,
 } from '@leyyo/i18n-client';
-import { TextClientConfig } from '@leyyo/i18n-client';
-import type { CacheKey, TextCache as TextCacheOfSource } from '../src/text-cache.ts';
+import { I18nClientConfig } from '@leyyo/i18n-client';
+import type { CacheKey, I18nCache as I18nCacheOfSource } from '../src/i18n-cache.ts';
 
-// `TextCache` is internal: its tests run on the sources only (see CONTRIBUTING.md). Under `dist` a
+// `I18nCache` is internal: its tests run on the sources only (see CONTRIBUTING.md). Under `dist` a
 // static import would register the package's classes a second time beside the built copy.
 const IS_DIST = process.env['LEYYO_TEST_MODE'] === 'dist';
-let TextCache: typeof TextCacheOfSource;
+let I18nCache: typeof I18nCacheOfSource;
 
 beforeAll(async () => {
   if (!IS_DIST) {
-    ({ TextCache } = await import('../src/text-cache.ts'));
+    ({ I18nCache } = await import('../src/i18n-cache.ts'));
   }
 });
 
 /** A reader over fixed catalogs that counts its calls; `tenant=acme` changes `code`. */
-class FakeReader implements TextReader {
+class FakeReader implements I18nReader {
   calls: string[] = [];
 
-  languages(): Promise<TextLanguageMap> {
+  languages(): Promise<I18nLanguageMap> {
     this.calls.push('languages');
     return Promise.resolve({ publishable: ['tr', 'en'], default: 'en', aliases: { az: 'tr' } });
   }
-  readonly catalogsOf: Record<string, Record<string, TextDoc>> = {
+  readonly catalogsOf: Record<string, Record<string, I18nDoc>> = {
     'company.p.web': {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
       'company.p#errors': {
@@ -54,9 +54,9 @@ class FakeReader implements TextReader {
     },
   };
 
-  bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
+  bundles(names: readonly string[], variations: I18nQuery): Promise<Record<string, I18nDoc>> {
     this.calls.push(`bundles ${names.join(',')}`);
-    const out: Record<string, TextDoc> = {};
+    const out: Record<string, I18nDoc> = {};
     for (const n of names) {
       for (const [catalog, doc] of Object.entries(this.catalogsOf[n] ?? {})) {
         out[catalog] = this._vary(doc, variations);
@@ -65,10 +65,10 @@ class FakeReader implements TextReader {
     return Promise.resolve(out);
   }
 
-  catalogs(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
+  catalogs(names: readonly string[], variations: I18nQuery): Promise<Record<string, I18nDoc>> {
     this.calls.push(`catalogs ${names.join(',')} ${JSON.stringify(variations)}`);
-    const all = Object.assign({}, ...Object.values(this.catalogsOf)) as Record<string, TextDoc>;
-    const out: Record<string, TextDoc> = {};
+    const all = Object.assign({}, ...Object.values(this.catalogsOf)) as Record<string, I18nDoc>;
+    const out: Record<string, I18nDoc> = {};
     for (const n of names) {
       const doc = all[n];
       if (doc !== undefined) {
@@ -81,8 +81,8 @@ class FakeReader implements TextReader {
   async catalogTexts(
     names: readonly string[],
     language: string,
-    variations: TextQuery,
-  ): Promise<Record<string, TextPlain>> {
+    variations: I18nQuery,
+  ): Promise<Record<string, I18nPlain>> {
     const docs = await this.catalogs(names, variations);
     return Object.fromEntries(
       Object.entries(docs).map(([n, doc]) => [
@@ -92,18 +92,18 @@ class FakeReader implements TextReader {
     );
   }
 
-  resources(entity: string, keys: readonly string[]): Promise<Record<string, TextDoc>> {
+  resources(entity: string, keys: readonly string[]): Promise<Record<string, I18nDoc>> {
     this.calls.push(`resources ${entity} ${keys.join(',')}`);
     return Promise.resolve(
       Object.fromEntries(keys.filter((k) => k !== 'none').map((k) => [k, { name: { tr: k } }])),
     );
   }
 
-  resourceTexts(): Promise<Record<string, TextPlain>> {
+  resourceTexts(): Promise<Record<string, I18nPlain>> {
     return Promise.resolve({});
   }
 
-  private _vary(doc: TextDoc, variations: TextQuery): TextDoc {
+  private _vary(doc: I18nDoc, variations: I18nQuery): I18nDoc {
     return variations['tenant']?.includes('acme') === true && doc['code'] !== undefined
       ? { ...doc, code: { tr: 'İş no' } }
       : doc;
@@ -111,7 +111,7 @@ class FakeReader implements TextReader {
 }
 
 afterEach(() => {
-  textClient.$testReset();
+  i18nClient.$testReset();
 });
 
 class TestSite {
@@ -135,18 +135,18 @@ const callCtx = defineAslRules<{
 describe('reads', () => {
   test('[i18n-t58] a bundle is read once, its catalogs kept; a missing one is cached as missing', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
-    const first = await textClient.bundleValues(['company.p.web', 'company.none']);
+    i18nClient.configure({ mode: 'server', reader });
+    const first = await i18nClient.bundleValues(['company.p.web', 'company.none']);
     testMatch.same(Object.keys(first), [
       'company.p.Task#properties',
       'company.p#errors',
       'company.p.TaskStatus',
     ]);
-    await textClient.bundleValues(['company.p.web', 'company.none']);
-    testMatch.same(await textClient.catalogValues(['company.p.TaskStatus', 'company.x']), {
+    await i18nClient.bundleValues(['company.p.web', 'company.none']);
+    testMatch.same(await i18nClient.catalogValues(['company.p.TaskStatus', 'company.x']), {
       'company.p.TaskStatus': { todo: { tr: 'Yapılacak', en: 'Todo' } },
     });
-    await textClient.catalogValues(['company.x']);
+    await i18nClient.catalogValues(['company.x']);
     testMatch.same(reader.calls, [
       'bundles company.p.web',
       'bundles company.none',
@@ -156,28 +156,28 @@ describe('reads', () => {
 
   test('[i18n-t59] variations are part of the key; plain reads are kept apart by language', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader, variations: () => ({ tenant: ['acme'] }) });
-    const acme = await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
-    const plain = await textClient.catalogPlain(['company.p.Task#properties'], 'tr', {});
+    i18nClient.configure({ mode: 'server', reader, variations: () => ({ tenant: ['acme'] }) });
+    const acme = await i18nClient.catalogPlain(['company.p.Task#properties'], 'tr');
+    const plain = await i18nClient.catalogPlain(['company.p.Task#properties'], 'tr', {});
     testMatch.same(acme, { 'company.p.Task#properties': { code: 'İş no' } });
     testMatch.same(plain, { 'company.p.Task#properties': { code: 'Görev no' } });
-    await textClient.catalogPlain(['company.p.Task#properties'], 'tr');
+    await i18nClient.catalogPlain(['company.p.Task#properties'], 'tr');
     assert.equal(reader.calls.filter((c) => c !== 'languages').length, 2);
   });
 
   test("[i18n-t142] variations named by the call's fields are read from the call; a call without the field reads without it", async () => {
     const reader = new FakeReader();
-    textClient.configure({
+    i18nClient.configure({
       mode: 'server',
       reader,
       variations: { tenant: 'tenant', brand: 'site.brand' },
     });
     const acme = await asl.run('http', async () => {
       callCtx.set('tenant', 'acme');
-      return textClient.catalogPlain(['company.p.Task#properties'], 'tr');
+      return i18nClient.catalogPlain(['company.p.Task#properties'], 'tr');
     });
     const none = await asl.run('http', () =>
-      textClient.catalogPlain(['company.p.Task#properties'], 'tr'),
+      i18nClient.catalogPlain(['company.p.Task#properties'], 'tr'),
     );
     testMatch.same(acme, { 'company.p.Task#properties': { code: 'İş no' } });
     testMatch.same(none, { 'company.p.Task#properties': { code: 'Görev no' } });
@@ -187,7 +187,7 @@ describe('reads', () => {
     for (const path of ['nothing', 'email', 'apiKey', 'userId']) {
       assert.equal(
         testTool.codeOf(() => {
-          textClient.configure({
+          i18nClient.configure({
             mode: 'server',
             reader: new FakeReader(),
             variations: { x: path },
@@ -200,12 +200,12 @@ describe('reads', () => {
 
   test('[i18n-t60] concurrent reads of one key go to the server once', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     await Promise.all([
-      textClient.catalogValues(['company.p.TaskStatus']),
-      textClient.catalogValues(['company.p.TaskStatus']),
-      textClient.resourceValues('company.P', ['1|01', 'none']),
-      textClient.resourceValues('company.P', ['1|01']),
+      i18nClient.catalogValues(['company.p.TaskStatus']),
+      i18nClient.catalogValues(['company.p.TaskStatus']),
+      i18nClient.resourceValues('company.P', ['1|01', 'none']),
+      i18nClient.resourceValues('company.P', ['1|01']),
     ]);
     testMatch.same(reader.calls, [
       'catalogs company.p.TaskStatus {}',
@@ -217,47 +217,47 @@ describe('reads', () => {
 describe('changes', () => {
   test('[i18n-t139] a notice by name only clears; a late or repeated one never brings back older texts', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     const web = reader.catalogsOf['company.p.web'] ?? {};
     const name = 'company.p.Task#properties';
-    testMatch.same(await textClient.catalogValues([name], {}), {
+    testMatch.same(await i18nClient.catalogValues([name], {}), {
       [name]: { code: { tr: 'Görev no', en: 'Task no' } },
     });
     // The server changes the catalog twice; the notice of the first change arrives last.
     web[name] = { code: { tr: 'Kod', en: 'Code' } };
-    await textClient.forget({ catalogs: [name] });
+    await i18nClient.forget({ catalogs: [name] });
     web[name] = { code: { tr: 'Numara', en: 'Number' } };
-    await textClient.forget({ catalogs: [name] });
-    testMatch.same(await textClient.catalogValues([name], {}), {
+    await i18nClient.forget({ catalogs: [name] });
+    testMatch.same(await i18nClient.catalogValues([name], {}), {
       [name]: { code: { tr: 'Numara', en: 'Number' } },
     });
-    await textClient.forget({ catalogs: [name] });
-    await textClient.forget({ catalogs: [name] });
-    testMatch.same(await textClient.catalogValues([name], {}), {
+    await i18nClient.forget({ catalogs: [name] });
+    await i18nClient.forget({ catalogs: [name] });
+    testMatch.same(await i18nClient.catalogValues([name], {}), {
       [name]: { code: { tr: 'Numara', en: 'Number' } },
     });
   });
 
   test('[i18n-t61] a change is kept as the read without variations and clears the others', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     const names: string[][] = [];
-    textClient.onChange((n) => {
+    i18nClient.onChange((n) => {
       names.push([...n]);
     });
-    await textClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
-    await textClient.applyCatalogs({
+    await i18nClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
+    await i18nClient.applyCatalogs({
       catalogs: { 'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } } },
     });
-    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
+    testMatch.same(await i18nClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Kod', en: 'Code' } },
     });
-    await textClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
+    await i18nClient.catalogValues(['company.p.Task#properties'], { tenant: ['acme'] });
     assert.equal(reader.calls.filter((c) => c.includes('acme')).length, 2);
-    await textClient.applyCatalogs({ catalogs: { 'company.p.Task#properties': {} } });
-    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {});
-    await textClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
-    testMatch.same(await textClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
+    await i18nClient.applyCatalogs({ catalogs: { 'company.p.Task#properties': {} } });
+    testMatch.same(await i18nClient.catalogValues(['company.p.Task#properties'], {}), {});
+    await i18nClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
+    testMatch.same(await i18nClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
     testMatch.same(names, [
       ['company.p.Task#properties'],
       ['company.p.Task#properties'],
@@ -266,8 +266,8 @@ describe('changes', () => {
   });
 
   test('[i18n-t62] a source gives the bundles by language for common-i18n', async () => {
-    textClient.configure({ mode: 'server', reader: new FakeReader() });
-    testMatch.same(await textClient.source(['company.p.web']).load(), {
+    i18nClient.configure({ mode: 'server', reader: new FakeReader() });
+    testMatch.same(await i18nClient.source(['company.p.web']).load(), {
       tr: {
         'company.p.Task': { property: { code: 'Görev no' } },
         'company.p.error': { OrderLockedError: 'Sipariş {{id}} kilitli' },
@@ -283,11 +283,11 @@ describe('changes', () => {
   test('[i18n-t63] a source keeps the names of the server as keys, never reaching the prototype', async () => {
     const reader = new FakeReader();
     reader.catalogsOf['company.p.web'] = {
-      'company.p.Polluted': JSON.parse('{"k":{"__proto__":"x"}}') as TextDoc,
+      'company.p.Polluted': JSON.parse('{"k":{"__proto__":"x"}}') as I18nDoc,
     };
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     try {
-      const loaded = await textClient.source(['company.p.web']).load();
+      const loaded = await i18nClient.source(['company.p.web']).load();
       assert.equal(({} as Record<string, unknown>)['company.p.Polluted'], undefined);
       testMatch.same(loaded['__proto__']?.['company.p.Polluted'], { k: 'x' });
     } finally {
@@ -295,39 +295,39 @@ describe('changes', () => {
     }
   });
 
-  test('[i18n-t64] a malformed change is refused with InvalidTextError and nothing is applied', async () => {
+  test('[i18n-t64] a malformed change is refused with InvalidI18nError and nothing is applied', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     const bad: unknown[] = [{ catalogs: { 'company.p.Task#properties': null } }, {}];
     for (const change of bad) {
       await assert.rejects(
-        textClient.applyCatalogs(change as Parameters<typeof textClient.applyCatalogs>[0]),
-        InvalidTextError,
+        i18nClient.applyCatalogs(change as Parameters<typeof i18nClient.applyCatalogs>[0]),
+        InvalidI18nError,
       );
     }
     await assert.rejects(
-      textClient.applyCatalogs({
+      i18nClient.applyCatalogs({
         catalogs: JSON.parse('{"company.p.Task#properties":{"k":{"__proto__":"x"}}}') as Record<
           string,
-          TextDoc
+          I18nDoc
         >,
       }),
-      InvalidTextError,
+      InvalidI18nError,
     );
     await assert.rejects(
-      textClient.applyResources({
+      i18nClient.applyResources({
         entity: 'company.P',
-        values: { '1': null as unknown as TextDoc },
+        values: { '1': null as unknown as I18nDoc },
       }),
-      InvalidTextError,
+      InvalidI18nError,
     );
     await assert.rejects(
-      textClient.applyBundle({ bundle: 'company.p.web' } as Parameters<
-        typeof textClient.applyBundle
+      i18nClient.applyBundle({ bundle: 'company.p.web' } as Parameters<
+        typeof i18nClient.applyBundle
       >[0]),
-      InvalidTextError,
+      InvalidI18nError,
     );
-    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
+    testMatch.same(await i18nClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Görev no', en: 'Task no' } },
     });
   });
@@ -336,16 +336,16 @@ describe('changes', () => {
 describe('modes and setup', () => {
   test('[i18n-t65] the wrong mode, a missing setup or sender and a reserved dimension are refused', async () => {
     const keyOf = (e: unknown): string => (e as DeveloperError).message;
-    await assert.rejects(textClient.catalogValues(['a.b']), DeveloperError);
-    textClient.configure({ mode: 'app', reader: new FakeReader() });
-    const wrong = await testTool.rejectionOf(textClient.resourceValues('company.P', ['1']));
+    await assert.rejects(i18nClient.catalogValues(['a.b']), DeveloperError);
+    i18nClient.configure({ mode: 'app', reader: new FakeReader() });
+    const wrong = await testTool.rejectionOf(i18nClient.resourceValues('company.P', ['1']));
     assert.ok(wrong instanceof DeveloperError);
     const sent: unknown[] = [];
     await assert.rejects(
-      textClient.sendResource('company.P', '1', { name: { tr: 'A' } }),
+      i18nClient.sendResource('company.P', '1', { name: { tr: 'A' } }),
       DeveloperError,
     );
-    textClient.configure({
+    i18nClient.configure({
       mode: 'app',
       reader: new FakeReader(),
       sender: {
@@ -355,15 +355,15 @@ describe('modes and setup', () => {
         },
       },
     });
-    await textClient.sendResource('company.P', '1', { name: { tr: 'A' } });
+    await i18nClient.sendResource('company.P', '1', { name: { tr: 'A' } });
     testMatch.same(sent, [{ entity: 'company.P', key: '1', values: { name: { tr: 'A' } } }]);
     const reserved = await testTool.rejectionOf(
-      textClient.catalogValues(['a.b'], { names: ['x'] }),
+      i18nClient.catalogValues(['a.b'], { names: ['x'] }),
     );
     assert.ok(reserved instanceof DeveloperError);
     assert.equal(typeof keyOf(reserved), 'string');
     assert.throws(() => {
-      textClient.configure({ mode: 'none' as 'app', reader: new FakeReader() });
+      i18nClient.configure({ mode: 'none' as 'app', reader: new FakeReader() });
     }, DeveloperError);
   });
 });
@@ -371,10 +371,10 @@ describe('modes and setup', () => {
 describe('languages', () => {
   test('[i18n-t66] a plain read takes the language as the server does; aliases share the cache', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
-    const tr = await textClient.catalogPlain(['company.p.TaskStatus'], 'tr', {});
-    const az = await textClient.catalogPlain(['company.p.TaskStatus'], 'az-AZ', {});
-    const unknown = await textClient.catalogPlain(['company.p.TaskStatus'], 'foobar', {});
+    i18nClient.configure({ mode: 'server', reader });
+    const tr = await i18nClient.catalogPlain(['company.p.TaskStatus'], 'tr', {});
+    const az = await i18nClient.catalogPlain(['company.p.TaskStatus'], 'az-AZ', {});
+    const unknown = await i18nClient.catalogPlain(['company.p.TaskStatus'], 'foobar', {});
     testMatch.same(az, tr);
     testMatch.same(unknown, { 'company.p.TaskStatus': { todo: 'Todo' } });
     assert.equal(reader.calls.filter((c) => c === 'languages').length, 1);
@@ -386,37 +386,37 @@ describe('the texts of common-i18n', () => {
   test('[i18n-t67] catalogs become txt roots; a live source loads the changed error texts again', async () => {
     @ErrorDef({ fqn: 'company.p.OrderLockedError', message: 'order locked' })
     class OrderLockedError extends UnprocessableContentError {}
-    textClient.configure({ mode: 'server', reader: new FakeReader() });
-    texts.useRemote(textClient.source(['company.p.web'], { isLive: true }));
+    i18nClient.configure({ mode: 'server', reader: new FakeReader() });
+    i18n.useRemote(i18nClient.source(['company.p.web'], { isLive: true }));
     onTestFinished(() => {
-      texts.$testReset();
+      i18n.$testReset();
     });
-    await texts.loadRemote();
-    assert.equal(errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr'), 'Sipariş 7 kilitli');
-    assert.equal(texts.find('company.p.Task', 'property.code', { language: 'en' }), 'Task no');
-    assert.equal(texts.find('company.p.TaskStatus', 'todo', { language: 'en' }), 'Todo');
-    await textClient.applyCatalogs({
+    await i18n.loadRemote();
+    assert.equal(errorI18n.localize(new OrderLockedError({ id: 7 }), 'tr'), 'Sipariş 7 kilitli');
+    assert.equal(i18n.find('company.p.Task', 'property.code', { language: 'en' }), 'Task no');
+    assert.equal(i18n.find('company.p.TaskStatus', 'todo', { language: 'en' }), 'Todo');
+    await i18nClient.applyCatalogs({
       catalogs: { 'company.p#errors': { OrderLockedError: { tr: 'Sipariş {{id}} başkasında' } } },
     });
     await vi.waitFor(() => {
       assert.equal(
-        errorTexts.localize(new OrderLockedError({ id: 7 }), 'tr'),
+        errorI18n.localize(new OrderLockedError({ id: 7 }), 'tr'),
         'Sipariş 7 başkasında',
       );
     });
-    await textClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
+    await i18nClient.applyCatalogs({ catalogs: { 'company.other#errors': {} } });
   });
 
   test('[i18n-t68] a source that is not live is loaded only on demand', async () => {
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
-    const source = textClient.source(['company.p.web']);
+    i18nClient.configure({ mode: 'server', reader });
+    const source = i18nClient.source(['company.p.web']);
     assert.equal('watch' in source, false);
-    const stop = textClient.onChange(() => {
+    const stop = i18nClient.onChange(() => {
       throw new Error('never');
     });
     stop();
-    await textClient.applyCatalogs({ catalogs: { 'company.p.TaskStatus': {} } });
+    await i18nClient.applyCatalogs({ catalogs: { 'company.p.TaskStatus': {} } });
   });
 });
 
@@ -438,26 +438,26 @@ describe('through the hub', () => {
     reader.catalogsOf['company.q.web'] = {
       'company.q#errors': { OrderLockedError: { en: 'Order {{id}} is locked' } },
     };
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     hub.useTopics(topics);
     await hub.start();
     onTestFinished(async () => {
-      texts.$testReset();
+      i18n.$testReset();
       await hub.stop();
       hub.$testReset();
     });
-    texts.useRemote(textClient.source(['company.q.web'], { isLive: true }));
-    await texts.loadRemote();
+    i18n.useRemote(i18nClient.source(['company.q.web'], { isLive: true }));
+    await i18n.loadRemote();
     await vi.waitFor(() => {
       assert.ok(subscribed.includes('company.q.errors.i18n-catalog-changed'));
     });
     assert.ok(subscribed.includes('company.q.web.i18n-bundle-changed'));
-    assert.equal(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is locked');
+    assert.equal(errorI18n.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is locked');
     await deliver?.('company.q.errors.i18n-catalog-changed', 'company.q#errors', {
       catalogs: { 'company.q#errors': { OrderLockedError: { en: 'Order {{id}} is held' } } },
     });
     await vi.waitFor(() => {
-      assert.equal(errorTexts.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is held');
+      assert.equal(errorI18n.localize(new OrderLockedError({ id: 3 }), 'en'), 'Order 3 is held');
     });
   });
 });
@@ -472,10 +472,10 @@ describe('a live source that goes away', () => {
     onTestFinished(() => {
       process.off('unhandledRejection', onUnhandled);
     });
-    vi.spyOn(textHub, 'listenBundles').mockResolvedValue({
+    vi.spyOn(i18nHub, 'listenBundles').mockResolvedValue({
       stop: () => Promise.reject(new Error('the hub is gone')),
     });
-    const source = textClient.source(['company.r.web'], { isLive: true });
+    const source = i18nClient.source(['company.r.web'], { isLive: true });
     const stop = source.watch?.(() => undefined);
     assert.ok(stop !== undefined);
     stop();
@@ -495,10 +495,10 @@ describe('malformed messages', () => {
       },
     };
     const heard: unknown[] = [];
-    textClient.configure({ mode: 'server', reader: new FakeReader() });
+    i18nClient.configure({ mode: 'server', reader: new FakeReader() });
     hub.useTopics(topics);
     await hub.start();
-    const listening = await textHub.listenCatalogs(['company.p.TaskStatus'], (c) => {
+    const listening = await i18nHub.listenCatalogs(['company.p.TaskStatus'], (c) => {
       heard.push(c);
     });
     onTestFinished(async () => {
@@ -532,7 +532,7 @@ describe('malformed messages', () => {
 
 describe('the text cache', () => {
   /** A shared cache in memory that can fail its writes, its reads, or its clears. */
-  class FakeShared implements TextSharedCache {
+  class FakeShared implements I18nSharedCache {
     readonly values = new Map<string, string>();
     readonly sets = new Map<string, Set<string>>();
     shouldFail = false;
@@ -602,12 +602,12 @@ describe('the text cache', () => {
   test.skipIf(IS_DIST)(
     '[i18n-t71] overlapping reads whose fetches fail leave no rejection unhandled',
     async () => {
-      const textCache = new TextCache(undefined);
+      const i18nCache = new I18nCache(undefined);
       let failSlow: (e: unknown) => void = () => undefined;
       const unhandled = await unhandledOf(async () => {
         // The first read fetches a and b; the second joins b and fetches c itself, which fails first.
         const first = testTool.rejectionOf(
-          textCache.read(
+          i18nCache.read(
             [keyOf('a'), keyOf('b')],
             () =>
               new Promise<ReadonlyMap<string, string>>((_resolve, reject) => {
@@ -616,7 +616,7 @@ describe('the text cache', () => {
           ),
         );
         const second = testTool.rejectionOf(
-          textCache.read([keyOf('b'), keyOf('c')], () =>
+          i18nCache.read([keyOf('b'), keyOf('c')], () =>
             Promise.reject(new ServiceUnavailableError()),
           ),
         );
@@ -634,10 +634,10 @@ describe('the text cache', () => {
     async () => {
       const shared = new FakeShared();
       shared.shouldFail = true;
-      const textCache = new TextCache(shared);
+      const i18nCache = new I18nCache(shared);
       let answerSlow: (found: ReadonlyMap<string, string>) => void = () => undefined;
       const unhandled = await unhandledOf(async () => {
-        const first = textCache.read(
+        const first = i18nCache.read(
           [keyOf('a'), keyOf('b')],
           () =>
             new Promise<ReadonlyMap<string, string>>((resolve) => {
@@ -645,7 +645,7 @@ describe('the text cache', () => {
             }),
         );
         await testTool.settle();
-        const second = textCache.read([keyOf('b'), keyOf('c')], () =>
+        const second = i18nCache.read([keyOf('b'), keyOf('c')], () =>
           Promise.resolve(new Map([['c', 'C']])),
         );
         await testTool.settle(10);
@@ -665,13 +665,13 @@ describe('the text cache', () => {
       shared.values.set('i18n:a', '{not json');
       shared.values.set('i18n:b', '42');
       shared.values.set('i18n:c', JSON.stringify({ v: 'C' }));
-      const textCache = new TextCache(shared);
+      const i18nCache = new I18nCache(shared);
       const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       onTestFinished(() => {
         warned.mockRestore();
       });
       const fetched: string[] = [];
-      const found = await textCache.read([keyOf('a'), keyOf('b'), keyOf('c')], (keys) => {
+      const found = await i18nCache.read([keyOf('a'), keyOf('b'), keyOf('c')], (keys) => {
         fetched.push(...keys.map((k) => k.key));
         return Promise.resolve(new Map([['a', 'A']]));
       });
@@ -689,21 +689,21 @@ describe('the text cache', () => {
       const shared = new FakeShared();
       shared.values.set('i18n:a', JSON.stringify({ v: 'stale' }));
       shared.shouldFailReads = true;
-      const textCache = new TextCache(shared);
+      const i18nCache = new I18nCache(shared);
       const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       onTestFinished(() => {
         warned.mockRestore();
       });
       let fetches = 0;
       const failed = await testTool.rejectionOf(
-        textCache.read([keyOf('a')], () => {
+        i18nCache.read([keyOf('a')], () => {
           fetches++;
           return Promise.reject(new ServiceUnavailableError());
         }),
       );
       assert.ok(failed instanceof ServiceUnavailableError);
-      assert.equal(textCache.size, 0);
-      const found = await textCache.read([keyOf('a'), keyOf('b')], () => {
+      assert.equal(i18nCache.size, 0);
+      const found = await i18nCache.read([keyOf('a'), keyOf('b')], () => {
         fetches++;
         return Promise.resolve(new Map([['a', 'A']]));
       });
@@ -719,27 +719,27 @@ describe('the text cache', () => {
     '[i18n-t130] a shared cache that cannot be cleared is skipped with one warning; the local cache is cleared',
     async () => {
       const shared = new FakeShared();
-      const textCache = new TextCache(shared);
+      const i18nCache = new I18nCache(shared);
       const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       onTestFinished(() => {
         warned.mockRestore();
       });
       const fetch = (): Promise<ReadonlyMap<string, string>> =>
         Promise.resolve(new Map([['a', 'A']]));
-      await textCache.read([keyOf('a')], fetch);
-      assert.equal(textCache.size, 1);
+      await i18nCache.read([keyOf('a')], fetch);
+      assert.equal(i18nCache.size, 1);
       shared.shouldFailClears = true;
       const unhandled = await unhandledOf(async () => {
-        await textCache.clear(['catalog', 'other']);
+        await i18nCache.clear(['catalog', 'other']);
       });
       testMatch.same(unhandled, []);
-      assert.equal(textCache.size, 0);
+      assert.equal(i18nCache.size, 0);
       const lines = warned.mock.calls.map((c) => String(c[0])).join('');
       assert.equal(lines.split('the shared text cache could not be cleared').length, 2);
       // Its keys stay in the shared cache until they expire.
       assert.equal(shared.values.get('i18n:a'), JSON.stringify({ v: 'A' }));
       shared.shouldFailClears = false;
-      await textCache.clear(['catalog']);
+      await i18nCache.clear(['catalog']);
       assert.equal(shared.values.get('i18n:a'), undefined);
     },
   );
@@ -747,32 +747,32 @@ describe('the text cache', () => {
   test('[i18n-t131] with the shared cache down, every change is applied to the local cache and resolves', async () => {
     const shared = new FakeShared();
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader, cache: shared });
+    i18nClient.configure({ mode: 'server', reader, cache: shared });
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     onTestFinished(() => {
       warned.mockRestore();
     });
-    await textClient.catalogValues(['company.p.TaskStatus']);
-    await textClient.resourceValues('company.p.Task', ['t1']);
-    await textClient.bundleCatalogs('company.p.web');
+    await i18nClient.catalogValues(['company.p.TaskStatus']);
+    await i18nClient.resourceValues('company.p.Task', ['t1']);
+    await i18nClient.bundleCatalogs('company.p.web');
     shared.shouldFail = true;
     shared.shouldFailReads = true;
     shared.shouldFailClears = true;
-    await textClient.applyCatalogs({
+    await i18nClient.applyCatalogs({
       catalogs: { 'company.p.TaskStatus': { todo: { en: 'To do' } } },
     });
-    await textClient.applyResources({
+    await i18nClient.applyResources({
       entity: 'company.p.Task',
       values: { t1: { name: { en: 'First' } } },
     });
-    await textClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
-    testMatch.same(await textClient.catalogValues(['company.p.TaskStatus']), {
+    await i18nClient.applyBundle({ bundle: 'company.p.web', catalogs: ['company.p.TaskStatus'] });
+    testMatch.same(await i18nClient.catalogValues(['company.p.TaskStatus']), {
       'company.p.TaskStatus': { todo: { en: 'To do' } },
     });
-    testMatch.same(await textClient.resourceValues('company.p.Task', ['t1']), {
+    testMatch.same(await i18nClient.resourceValues('company.p.Task', ['t1']), {
       t1: { name: { en: 'First' } },
     });
-    testMatch.same(await textClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
+    testMatch.same(await i18nClient.bundleCatalogs('company.p.web'), ['company.p.TaskStatus']);
     const lines = warned.mock.calls.map((c) => String(c[0])).join('');
     assert.equal(lines.split('the shared text cache could not be cleared').length, 4);
   });
@@ -790,19 +790,19 @@ describe('the bound of the local cache', () => {
   test.skipIf(IS_DIST)(
     '[i18n-t75] past its limit the least recently read entry is evicted, counted and warned of once',
     async () => {
-      const textCache = new TextCache(undefined, 3);
+      const i18nCache = new I18nCache(undefined, 3);
       const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       onTestFinished(() => {
         warned.mockRestore();
       });
       // Resource keys from requests, found and missing: without a limit every one would stay.
       for (let index = 0; index < 100; index++) {
-        await textCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
-        await textCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
+        await i18nCache.read([keyIn(`p${String(index)}`, `s${String(index)}`)], found);
+        await i18nCache.read([keyIn(`none${String(index)}`, `s${String(index)}`)], found);
       }
-      assert.equal(textCache.size, 3);
-      assert.ok(textCache.subjectCount <= 3);
-      assert.equal(textCache.evicted, 197);
+      assert.equal(i18nCache.size, 3);
+      assert.ok(i18nCache.subjectCount <= 3);
+      assert.equal(i18nCache.evicted, 197);
       const lines = warned.mock.calls.map((c) => String(c[0])).join('');
       assert.equal(lines.split('the local text cache is full').length, 2);
     },
@@ -811,21 +811,21 @@ describe('the bound of the local cache', () => {
   test.skipIf(IS_DIST)(
     '[i18n-t76] a read keeps an entry recent; the evicted one is read from the server again',
     async () => {
-      const textCache = new TextCache(undefined, 2);
+      const i18nCache = new I18nCache(undefined, 2);
       const fetched: string[] = [];
       const counting = (keys: readonly CacheKey[]): Promise<ReadonlyMap<string, string>> => {
         fetched.push(...keys.map((k) => k.key));
         return found(keys);
       };
-      await textCache.read([keyIn('a', 'sa')], counting);
-      await textCache.read([keyIn('b', 'sb')], counting);
-      await textCache.read([keyIn('a', 'sa')], counting);
-      await textCache.read([keyIn('c', 'sc')], counting);
-      await textCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
+      await i18nCache.read([keyIn('a', 'sa')], counting);
+      await i18nCache.read([keyIn('b', 'sb')], counting);
+      await i18nCache.read([keyIn('a', 'sa')], counting);
+      await i18nCache.read([keyIn('c', 'sc')], counting);
+      await i18nCache.read([keyIn('a', 'sa'), keyIn('b', 'sb')], counting);
       testMatch.same(fetched, ['a', 'b', 'c', 'b']);
       // The subjects follow the entries: clearing an evicted subject finds nothing.
-      await textCache.clear(['sc']);
-      assert.equal(textCache.size, 2);
+      await i18nCache.clear(['sc']);
+      assert.equal(i18nCache.size, 2);
     },
   );
 
@@ -836,15 +836,15 @@ describe('the bound of the local cache', () => {
       onTestFinished(() => {
         vi.useRealTimers();
       });
-      const textCache = new TextCache(undefined);
-      await textCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
-      assert.equal(textCache.size, 2);
+      const i18nCache = new I18nCache(undefined);
+      await i18nCache.read([keyIn('none-a', 'sa'), keyIn('b', 'sb')], found);
+      assert.equal(i18nCache.size, 2);
       vi.setSystemTime(Date.now() + 301_000);
-      await textCache
+      await i18nCache
         .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
         .catch(() => undefined);
-      assert.equal(textCache.size, 1);
-      assert.equal(textCache.subjectCount, 1);
+      assert.equal(i18nCache.size, 1);
+      assert.equal(i18nCache.subjectCount, 1);
     },
   );
 
@@ -854,13 +854,13 @@ describe('the bound of the local cache', () => {
       vi.useRealTimers();
     });
     const reader = new FakeReader();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     vi.setSystemTime(Date.now() + 1000);
-    const read = (): Promise<unknown> => textClient.catalogPlain(['company.p.TaskStatus'], 'az');
+    const read = (): Promise<unknown> => i18nClient.catalogPlain(['company.p.TaskStatus'], 'az');
     await read();
     const asked = (): number => reader.calls.filter((c) => c === 'languages').length;
     vi.setSystemTime(Date.now() + 400_000);
-    textClient.forget({ catalogs: ['company.p.TaskStatus'] }).catch(() => undefined);
+    i18nClient.forget({ catalogs: ['company.p.TaskStatus'] }).catch(() => undefined);
     const before = await read();
     const down = vi
       .spyOn(reader, 'languages')
@@ -882,11 +882,11 @@ describe('the bound of the local cache', () => {
   test('[i18n-t78] the limit is set with configure; a wrong one is a developer error', () => {
     const reader = new FakeReader();
     assert.throws(() => {
-      textClient.configure({ mode: 'server', reader, maxLocalEntries: 0 });
+      i18nClient.configure({ mode: 'server', reader, maxLocalEntries: 0 });
     }, DeveloperError);
-    assert.equal(textClient.mode, undefined);
+    assert.equal(i18nClient.mode, undefined);
     assert.doesNotThrow(() => {
-      textClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
+      i18nClient.configure({ mode: 'server', reader, maxLocalEntries: 10 });
     });
   });
   test.skipIf(IS_DIST)(
@@ -905,15 +905,15 @@ describe('the bound of the local cache', () => {
           }),
         ],
       });
-      testMatch.like(config.get(TextClientConfig), { maxLocalEntries: 2, foundTtlSeconds: 600 });
-      const textCache = new TextCache(undefined, config.get(TextClientConfig).maxLocalEntries);
-      await textCache.read([keyIn('none-a', 'sa')], found);
+      testMatch.like(config.get(I18nClientConfig), { maxLocalEntries: 2, foundTtlSeconds: 600 });
+      const i18nCache = new I18nCache(undefined, config.get(I18nClientConfig).maxLocalEntries);
+      await i18nCache.read([keyIn('none-a', 'sa')], found);
       vi.setSystemTime(Date.now() + 11_000);
-      await textCache
+      await i18nCache
         .read([keyIn('none-a', 'sa')], () => Promise.reject(new ServiceUnavailableError()))
         .catch(() => undefined);
       // The missing name expired after 10 seconds, not 300.
-      assert.equal(textCache.size, 0);
+      assert.equal(i18nCache.size, 0);
       config.$testReset();
       assert.throws(() =>
         config.load({ sources: [testTool.source({ I18N_CLIENT_MAX_LOCAL_ENTRIES: '0' })] }),

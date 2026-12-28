@@ -1,23 +1,23 @@
 import { HttpClient, HttpClientBodyError, httpClients } from '@leyyo/http';
-import { textHttpAuth, type TextDoc, type TextLanguageMap, type TextPlain } from '@leyyo/i18n';
-import type { TextQuery, TextReader } from '@leyyo/i18n-client';
-import type { TextHttpOptions } from './text-http-options.ts';
+import { i18nHttpAuth, type I18nDoc, type I18nLanguageMap, type I18nPlain } from '@leyyo/i18n';
+import type { I18nQuery, I18nReader } from '@leyyo/i18n-client';
+import type { I18nHttpOptions } from './i18n-http-options.ts';
 
-/** Reads the routes of `TextReadApi` through an `HttpClient` of `@leyyo/http`. */
-class HttpTextReader implements TextReader {
+/** Reads the routes of `I18nReadApi` through an `HttpClient` of `@leyyo/http`. */
+class HttpI18nReader implements I18nReader {
   private readonly _ref: HttpClient | string;
-  private readonly _options: TextHttpOptions;
+  private readonly _options: I18nHttpOptions;
   private _client: HttpClient | undefined;
 
-  constructor(ref: HttpClient | string, options: TextHttpOptions) {
+  constructor(ref: HttpClient | string, options: I18nHttpOptions) {
     this._ref = ref;
     this._options = options;
   }
 
-  async languages(): Promise<TextLanguageMap> {
-    const path = '/leyyo/i18n/texts/languages';
-    const answer = await this._http().get<TextLanguageMap>(path, {
-      headers: await textHttpAuth.resolve(this._options.headers),
+  async languages(): Promise<I18nLanguageMap> {
+    const path = '/leyyo/i18n/read/languages';
+    const answer = await this._http().get<I18nLanguageMap>(path, {
+      headers: await i18nHttpAuth.resolve(this._options.headers),
     });
     const body = this._record(answer.body, 'GET', path);
     if (!Array.isArray(body['publishable'])) {
@@ -26,21 +26,21 @@ class HttpTextReader implements TextReader {
     return answer.body;
   }
 
-  bundles(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
-    return this._get('/leyyo/i18n/texts/bundles', names, variations);
+  bundles(names: readonly string[], variations: I18nQuery): Promise<Record<string, I18nDoc>> {
+    return this._get('/leyyo/i18n/read/bundles', names, variations);
   }
 
-  catalogs(names: readonly string[], variations: TextQuery): Promise<Record<string, TextDoc>> {
-    return this._get('/leyyo/i18n/texts/catalogs', names, variations);
+  catalogs(names: readonly string[], variations: I18nQuery): Promise<Record<string, I18nDoc>> {
+    return this._get('/leyyo/i18n/read/catalogs', names, variations);
   }
 
   catalogTexts(
     names: readonly string[],
     language: string,
-    variations: TextQuery,
-  ): Promise<Record<string, TextPlain>> {
+    variations: I18nQuery,
+  ): Promise<Record<string, I18nPlain>> {
     return this._get(
-      `/leyyo/i18n/texts/${encodeURIComponent(language)}/catalogs`,
+      `/leyyo/i18n/read/${encodeURIComponent(language)}/catalogs`,
       names,
       variations,
     );
@@ -49,10 +49,10 @@ class HttpTextReader implements TextReader {
   resources(
     entity: string,
     keys: readonly string[],
-    variations: TextQuery,
-  ): Promise<Record<string, TextDoc>> {
+    variations: I18nQuery,
+  ): Promise<Record<string, I18nDoc>> {
     return this._pick(
-      `/leyyo/i18n/texts/resources/${encodeURIComponent(entity)}/pick`,
+      `/leyyo/i18n/read/resources/${encodeURIComponent(entity)}/pick`,
       keys,
       variations,
     );
@@ -62,10 +62,10 @@ class HttpTextReader implements TextReader {
     entity: string,
     keys: readonly string[],
     language: string,
-    variations: TextQuery,
-  ): Promise<Record<string, TextPlain>> {
+    variations: I18nQuery,
+  ): Promise<Record<string, I18nPlain>> {
     return this._pick(
-      `/leyyo/i18n/texts/${encodeURIComponent(language)}/resources/${encodeURIComponent(entity)}/pick`,
+      `/leyyo/i18n/read/${encodeURIComponent(language)}/resources/${encodeURIComponent(entity)}/pick`,
       keys,
       variations,
     );
@@ -74,11 +74,11 @@ class HttpTextReader implements TextReader {
   private async _get<T>(
     path: string,
     names: readonly string[],
-    variations: TextQuery,
+    variations: I18nQuery,
   ): Promise<Record<string, T>> {
     const answer = await this._http().get<Record<string, T>>(path, {
       query: { ...variations, names },
-      headers: await textHttpAuth.resolve(this._options.headers),
+      headers: await i18nHttpAuth.resolve(this._options.headers),
     });
     return this._record(answer.body, 'GET', path) as Record<string, T>;
   }
@@ -86,12 +86,12 @@ class HttpTextReader implements TextReader {
   private async _pick<T>(
     path: string,
     keys: readonly string[],
-    variations: TextQuery,
+    variations: I18nQuery,
   ): Promise<Record<string, T>> {
     const answer = await this._http().post<Record<string, T>>(
       path,
       { keys },
-      { query: variations, headers: await textHttpAuth.resolve(this._options.headers) },
+      { query: variations, headers: await i18nHttpAuth.resolve(this._options.headers) },
     );
     return this._record(answer.body, 'POST', path) as Record<string, T>;
   }
@@ -122,12 +122,12 @@ class HttpTextReader implements TextReader {
 /**
  * The reader of the text client over HTTP: the `HttpClient` whose `baseUrl` is the text server,
  * or the name it was attached under, found on first use:
- * `textClient.configure({ mode: 'server', reader: httpTextReader('texts') })`. A JWT comes from
+ * `i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts') })`. A JWT comes from
  * the client's `tokenProvider`; other headers (an API key) from `options.headers`.
  */
-export function httpTextReader(
+export function httpI18nReader(
   ref: HttpClient | string,
-  options: TextHttpOptions = {},
-): TextReader {
-  return new HttpTextReader(ref, options);
+  options: I18nHttpOptions = {},
+): I18nReader {
+  return new HttpI18nReader(ref, options);
 }

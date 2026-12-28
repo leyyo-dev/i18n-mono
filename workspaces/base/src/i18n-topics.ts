@@ -14,7 +14,7 @@ export const BUNDLE_EVENT = 'i18n-bundle-changed';
  * (`company.project.Task#properties` → `company.project.task.properties.i18n-catalog-changed`).
  * Two names may meet on one topic; the message key carries the full name.
  */
-export interface TextTopics {
+export interface I18nTopics {
   /** The command topic of resources sent by a service: `leyyo.i18n.put-resource`. */
   readonly putResource: string;
   /** `{catalog}.i18n-catalog-changed`. */
@@ -25,7 +25,7 @@ export interface TextTopics {
   bundle(name: string): string;
 }
 
-class TextTopicsImpl implements TextTopics {
+class I18nTopicsImpl implements I18nTopics {
   readonly putResource = PUT_RESOURCE;
 
   catalog(name: string): string {
@@ -57,5 +57,5 @@ class TextTopicsImpl implements TextTopics {
   }
 }
 
-/** The broker topics of the texts: `textTopics.catalog('company.project.TaskStatus')`. */
-export const textTopics: TextTopics = new TextTopicsImpl();
+/** The broker topics of the texts: `i18nTopics.catalog('company.project.TaskStatus')`. */
+export const i18nTopics: I18nTopics = new I18nTopicsImpl();

@@ -12,7 +12,7 @@ import {
   DeveloperError,
   envSource,
   ErrorDef,
-  errorTexts,
+  errorI18n,
   Field,
   Fqn,
   type HandlerContext,
@@ -24,7 +24,7 @@ import {
   defineNamespace,
 } from '@leyyo/core';
 import { testMatch, testTool } from '@leyyo/core/testing';
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 import { contract, Get, HttpApi } from '@leyyo/common-http';
 import { Controller, HTTP_REQUEST, httpServer, MemoryHttpProvider } from '@leyyo/server';
 import { locales } from '@leyyo/i18n-locale';
@@ -310,19 +310,19 @@ describe('texts per locale', () => {
     locales.register('pt-BR-x-legal');
     locales.attach();
     const find = (key: string, language: string): string | undefined =>
-      texts.find('velo.shop.Order', key, { language });
+      i18n.find('velo.shop.Order', key, { language });
     assert.equal(find('title', 'pt-BR-x-legal'), 'Pedido jurídico');
     assert.equal(find('title', 'pt-BR'), 'Pedido (BR)');
     assert.equal(find('total', 'pt-BR-x-legal'), 'Total geral');
     assert.equal(find('note', 'pt-BR-x-legal'), 'Note');
-    testMatch.same(texts.entries('velo.shop.Order', { language: 'pt-BR-x-legal' }), {
+    testMatch.same(i18n.entries('velo.shop.Order', { language: 'pt-BR-x-legal' }), {
       title: 'Pedido jurídico',
       total: 'Total geral',
       note: 'Note',
     });
     asl.$test({}, () => {
       callLanguage.set(languagePolicy.negotiate('pt-BR-x-legal;q=0.9') ?? 'en');
-      assert.equal(texts.find('velo.shop.Order', 'title'), 'Pedido jurídico');
+      assert.equal(i18n.find('velo.shop.Order', 'title'), 'Pedido jurídico');
     });
   });
 
@@ -337,7 +337,7 @@ describe('texts per locale', () => {
       },
     );
     write('zh-hant', { 'velo.shop.Order': { title: 'x' } });
-    texts.load();
+    i18n.load();
     locales.register('pt-BR-x-legal');
     const error = thrown(() => {
       locales.attach();
@@ -398,7 +398,7 @@ class OrderController extends OrderApi {
     return Promise.resolve({
       language: callLanguage.value,
       locale: callLanguage.locale,
-      title: texts.find('velo.shop.error', 'OrderLockedError', { params: { orderId: 1 } }),
+      title: i18n.find('velo.shop.error', 'OrderLockedError', { params: { orderId: 1 } }),
     });
   }
 
@@ -429,7 +429,7 @@ describe('over HTTP', () => {
     locales.register('en-x-foo-bar', { parent: 'en', aliases: ['en-Foo-Bar'] });
     locales.configure({ allowed: ['en', 'tr', 'zh-Hant', 'en-x-foo-bar'] });
     locales.attach();
-    errorTexts.use(texts.errorSource);
+    errorI18n.use(i18n.errorSource);
   });
 
   afterEach(async () => {

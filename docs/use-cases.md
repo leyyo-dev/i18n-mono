@@ -16,19 +16,19 @@ language, a `watch` option that reloads them, and custom loaders. A text server,
 caches its answers per pod and per cluster, and changes pushed to every pod are the team's code.
 
 **What Leyyo offers.** The texts live in an external text server; a service reads them through
-`textClient` of `@leyyo/i18n-client`, with a reader of `@leyyo/i18n-http`. `@leyyo/i18n` holds the
+`i18nClient` of `@leyyo/i18n-client`, with a reader of `@leyyo/i18n-http`. `@leyyo/i18n` holds the
 contract the server serves: catalogs (the texts of a model or project, loaded whole), resources
 (the text fields of single records, read by key) and bundles (the catalogs an application reads
 together).
 
 ```ts
-import { textClient } from '@leyyo/i18n-client';
-import { httpTextReader } from '@leyyo/i18n-http';
-import { textCacheOf } from '@leyyo/i18n-cache';
+import { i18nClient } from '@leyyo/i18n-client';
+import { httpI18nReader } from '@leyyo/i18n-http';
+import { i18nCacheOf } from '@leyyo/i18n-cache';
 
-textClient.configure({ mode: 'server', reader: httpTextReader('texts'), cache: textCacheOf() });
+i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts'), cache: i18nCacheOf() });
 
-const labels = await textClient.catalogPlain(['company.project.Task#properties'], 'tr');
+const labels = await i18nClient.catalogPlain(['company.project.Task#properties'], 'tr');
 ```
 
 **What it brings.**
@@ -53,14 +53,14 @@ service writes its bike names) and must send them to the text server.
 **In NestJS.** No such distinction; whoever writes texts calls some API by hand.
 
 **What Leyyo offers.** Every service picks one mode: in `server` it reads catalogs and resources;
-in `app` it reads catalogs and owns its resources, sending them with `httpTextSender(...)` or
-`brokerTextSender(...)`.
+in `app` it reads catalogs and owns its resources, sending them with `httpI18nSender(...)` or
+`brokerI18nSender(...)`.
 
 ```ts
-import { brokerTextSender } from '@leyyo/i18n-broker';
+import { brokerI18nSender } from '@leyyo/i18n-broker';
 
-textClient.configure({ mode: 'app', reader: httpTextReader('texts'), sender: brokerTextSender() });
-await textClient.sendResource('velo.catalog.Bike', 'p-42', {
+i18nClient.configure({ mode: 'app', reader: httpI18nReader('texts'), sender: brokerI18nSender() });
+await i18nClient.sendResource('velo.catalog.Bike', 'p-42', {
   name: { en: 'Hinge', tr: 'Menteşe' },
 });
 ```
@@ -89,10 +89,10 @@ a missing name, one read per key at a time): the local cache of the pod, then th
 one of at most 50,000 entries (`maxLocalEntries`).
 
 ```ts
-textClient.configure({
+i18nClient.configure({
   mode: 'server',
-  reader: httpTextReader('texts'),
-  cache: textCacheOf('main'),
+  reader: httpI18nReader('texts'),
+  cache: i18nCacheOf('main'),
   maxLocalEntries: 20_000,
 });
 ```
@@ -117,16 +117,16 @@ means a broker consumer per service and code that knows which cache keys to clea
 
 **What Leyyo offers.** The server tells of every change on one topic per catalog, entity and bundle
 (`{catalog}.i18n-catalog-changed`, ...), or calls the webhook routes of a service. A service hears
-the topics through `textHub`, which needs each topic once per pod and counts who wants it; the
+the topics through `i18nHub`, which needs each topic once per pod and counts who wants it; the
 change clears every key of that catalog. The application gives the hub its broker once:
 
 ```ts
 import { hub } from '@leyyo/core';
 import { brokerHubTopics } from '@leyyo/broker';
-import { textHub } from '@leyyo/i18n-client';
+import { i18nHub } from '@leyyo/i18n-client';
 
 hub.useTopics(brokerHubTopics(broker));
-await textHub.listenCatalogs(['company.project#errors'], (catalogs) => audit(catalogs));
+await i18nHub.listenCatalogs(['company.project#errors'], (catalogs) => audit(catalogs));
 ```
 
 **What it brings.**
@@ -136,8 +136,8 @@ await textHub.listenCatalogs(['company.project#errors'], (catalogs) => audit(cat
   once.
 - Every change is checked before it is used (names, language codes, keys, never `__proto__`); the
   hub logs and drops a malformed message instead of redelivering it forever.
-- The server side is in the same packages: `brokerTextNotifier` of `@leyyo/i18n-broker/server` and
-  `webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`, which sends through `@leyyo/webhook`.
+- The server side is in the same packages: `brokerI18nNotifier` of `@leyyo/i18n-broker/server` and
+  `webhookI18nNotifier` of `@leyyo/i18n-webhook/notifier`, which sends through `@leyyo/webhook`.
 
 **i18n-u22**
 
@@ -149,16 +149,16 @@ rewrite the error texts of the service.
 **In NestJS.** The team writes the controller and adds a guard; forgetting the guard leaves it
 open.
 
-**What Leyyo offers.** `textWebhookApi({ secrets })` does not open without `secrets`. Since
+**What Leyyo offers.** `i18nWebhookApi({ secrets })` does not open without `secrets`. Since
 2026-11-26 the text server sends through `@leyyo/webhook`: every notice is signed (Standard
 Webhooks) with the secret of the service's endpoint, kept and tried again until the service
 answers, and checked by `@VerifyWebhook` of `@leyyo/webhook-receiver` before the body is read.
 A notice only names what changed; the service reads the texts again.
 
 ```ts
-import { textWebhookApi } from '@leyyo/i18n-webhook';
+import { i18nWebhookApi } from '@leyyo/i18n-webhook';
 
-const TextWebhook = textWebhookApi({ secrets: () => [config.get(TextsConfig).webhookSecret] });
+const I18nWebhook = i18nWebhookApi({ secrets: () => [config.get(TextsConfig).webhookSecret] });
 ```
 
 **What it brings.**
@@ -167,16 +167,16 @@ const TextWebhook = textWebhookApi({ secrets: () => [config.get(TextsConfig).web
 - A caller without a valid signature gets 401, never a 422 that shows the shape of a change.
 - A change the service missed while it was down arrives when it is back; a late or repeated
   notice never brings back older texts, since it carries none.
-- One webhook per process; a second `textWebhookApi` cannot replace the secrets.
+- One webhook per process; a second `i18nWebhookApi` cannot replace the secrets.
 
 **Why it is shaped this way.** A webhook reaches one pod. The other pods keep their local cache
-until it expires, unless the service relays the change on the text topics (`brokerTextNotifier` in
+until it expires, unless the service relays the change on the text topics (`brokerI18nNotifier` in
 the handlers of the webhook) or the server publishes on a broker in the first place; the docs say
 so instead of pretending the webhook clears the cluster.
 
 **i18n-u23**
 
-## Server texts in the error texts and `texts.find` (2026-11-09)
+## Server texts in the error texts and `i18n.find` (2026-11-09)
 
 **Situation.** The error texts and labels a package ships in its `assets/i18n` files are a default;
 the company wants to change some of them on the text server without forking the package.
@@ -184,16 +184,16 @@ the company wants to change some of them on the text server without forking the 
 **In NestJS.** Two systems: the files of `nestjs-i18n`, and whatever the team built for remote
 texts. Error filters read one of them.
 
-**What Leyyo offers.** `textClient.source(bundles, { isLive })` is a remote source of
+**What Leyyo offers.** `i18nClient.source(bundles, { isLive })` is a remote source of
 `@leyyo/common-i18n`: its catalogs become the roots of the leyyo text rule (`{project}#errors` →
-`{project}.error`, an entity's `#properties` → its `property` part), so `errorTexts` and
-`texts.find` see the server's texts over the files. A live source loads again when one of its
+`{project}.error`, an entity's `#properties` → its `property` part), so `errorI18n` and
+`i18n.find` see the server's texts over the files. A live source loads again when one of its
 catalogs or bundles changes.
 
 ```ts
-import { texts } from '@leyyo/common-i18n';
+import { i18n } from '@leyyo/common-i18n';
 
-texts.useRemote(textClient.source(['company.project.web'], { isLive: true }));
+i18n.useRemote(i18nClient.source(['company.project.web'], { isLive: true }));
 ```
 
 **What it brings.**
@@ -216,9 +216,9 @@ application and the server know; the client sends them and keeps the answers apa
 its cache. A function at setup gives them from the running call:
 
 ```ts
-textClient.configure({
+i18nClient.configure({
   mode: 'server',
-  reader: httpTextReader('texts'),
+  reader: httpI18nReader('texts'),
   variations: () => ({ tenant: [currentTenant()] }),
 });
 ```
@@ -238,7 +238,7 @@ should see Turkish; a text missing in German should not show a key.
 **In NestJS.** `nestjs-i18n` has a `fallbackLanguage` and `fallbacks` per language pattern, which
 covers part of this; "written but not published" is the team's code.
 
-**What Leyyo offers.** `textLanguages` of `@leyyo/i18n` checks and applies the settings of a text
+**What Leyyo offers.** `i18nLanguages` of `@leyyo/i18n` checks and applies the settings of a text
 server: `editable` (writes), `publishable` (reads), `default` and `aliases` (`az: 'tr'`). A write
 in an unknown or non-editable language is refused (`UnknownLanguageError`,
 `LanguageNotEditableError`, 422); a read never fails on its language.
@@ -247,7 +247,7 @@ in an unknown or non-editable language is refused (`UnknownLanguageError`,
 
 - The default language always has a text: a write without it takes the first filled language.
 - A language taken out of `publishable` keeps its texts; reads just stop giving them.
-- The client resolves the language with `GET /leyyo/i18n/texts/languages` before a plain read, so `az`
+- The client resolves the language with `GET /leyyo/i18n/read/languages` before a plain read, so `az`
   and `tr` share their cache.
 
 **i18n-u26**
@@ -305,7 +305,7 @@ websocket-mono each write it in their place.
 
 **i18n-u28**
 
-## Catalog files and `leyyo texts export` / `send` (2026-11-12)
+## Catalog files and `leyyo sync i18n` (2026-11-12)
 
 **Situation.** A new release adds error classes, enum values and entity fields; their English texts
 must reach the text server before the translators can start, without overwriting what they already
@@ -315,20 +315,20 @@ changed.
 with a script of its own.
 
 **What Leyyo offers.** Every export and import of a catalog is one file of the shape
-`{ version, name, type, data }` (`TextCatalogFile`). `leyyo texts export` of leyyo/cli-mono writes a
-project's files from its asset texts and manifest; `leyyo texts send` adds only the texts the server
-lacks (`textCatalogFiles.merge`) and never overwrites one.
+`{ version, name, type, data }` (`I18nCatalogFile`). `leyyo sync i18n --out <dir>` of leyyo/cli-mono writes a
+project's files from its asset texts and manifest; `leyyo sync i18n` adds only the texts the server
+lacks (`i18nCatalogFiles.merge`) and never overwrites one.
 
 ```sh
-leyyo texts export --languages en,tr --out texts
-leyyo texts send texts --url https://texts.example.com
+leyyo sync i18n --out texts --languages en,tr
+leyyo sync i18n --url https://texts.example.com
 ```
 
 **What it brings.**
 
 - New keys reach the translators once per release, from the code itself.
 - A translator's change is never overwritten by a deploy.
-- A reader refuses a file of another format version (`TextFileVersionError`).
+- A reader refuses a file of another format version (`I18nFileVersionError`).
 
 **Why it is shaped this way.** A developer or a pipeline runs them once per release, never a
 service at start: sending texts is a release step, not something every pod does on boot.
@@ -342,7 +342,7 @@ service at start: sending texts is a release step, not something every pod does 
 **In NestJS.** `nestjs-i18n` supports plural forms today; here Nest is ahead.
 
 **What Leyyo offers.** Planned: a text that takes a `count` and has one form per plural category
-of the language, chosen with `Intl.PluralRules`; the catalogs, `texts.find` of
+of the language, chosen with `Intl.PluralRules`; the catalogs, `i18n.find` of
 `@leyyo/common-i18n`, the `t` helper of `@leyyo/template` and the export format of the catalogs take
 it together. It is not built yet.
 

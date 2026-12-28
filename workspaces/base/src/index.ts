@@ -15,52 +15,52 @@ export {
   ResourceDocsQuery,
   ResourcePath,
   ResourceTextsQuery,
-  TextBundleApi,
-  TextCatalogApi,
-  TextChangeApi,
-  TextChangeNoticeInput,
-  TextReadApi,
-  TextResourceApi,
+  I18nBundleApi,
+  I18nCatalogApi,
+  I18nChangeApi,
+  I18nChangeNoticeInput,
+  I18nReadApi,
+  I18nResourceApi,
 } from './api.ts';
-export { InvalidTextError } from './errors/invalid-text.error.ts';
+export { InvalidI18nError } from './errors/invalid-i18n.error.ts';
 export { LanguageNotEditableError } from './errors/language-not-editable.error.ts';
-export { TextFileVersionError } from './errors/text-file-version.error.ts';
-export { TextNotFoundError } from './errors/text-not-found.error.ts';
+export { I18nFileVersionError } from './errors/i18n-file-version.error.ts';
+export { I18nNotFoundError } from './errors/i18n-not-found.error.ts';
 export { UnknownLanguageError } from './errors/unknown-language.error.ts';
-export { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
-export { TextSourceModeItems, type TextSourceMode } from './text-source-mode.ts';
-export { textCheck, type TextCheck } from './text-check.ts';
+export { I18nCatalogTypeItems, type I18nCatalogType } from './i18n-catalog-type.ts';
+export { I18nSourceModeItems, type I18nSourceMode } from './i18n-source-mode.ts';
+export { i18nCheck, type I18nCheck } from './i18n-check.ts';
 export {
-  textCatalogFiles,
-  type TextCatalogFile,
-  type TextCatalogFiles,
-  type TextCatalogMerge,
-} from './text-catalog-files.ts';
-export { textResolver, type TextResolver } from './text-resolver.ts';
-export { textHttpAuth, type TextHttpAuth, type TextHttpHeaders } from './text-http-auth.ts';
-export { textLanguages, type TextLanguagesTool, type TextSubject } from './text-languages.ts';
+  i18nCatalogFiles,
+  type I18nCatalogFile,
+  type I18nCatalogFiles,
+  type I18nCatalogMerge,
+} from './i18n-catalog-files.ts';
+export { i18nResolver, type I18nResolver } from './i18n-resolver.ts';
+export { i18nHttpAuth, type I18nHttpAuth, type I18nHttpHeaders } from './i18n-http-auth.ts';
+export { i18nLanguages, type I18nLanguagesTool, type I18nSubject } from './i18n-languages.ts';
 export {
   BUNDLE_EVENT,
   CATALOG_EVENT,
   RESOURCES_EVENT,
-  textTopics,
-  type TextTopics,
-} from './text-topics.ts';
+  i18nTopics,
+  type I18nTopics,
+} from './i18n-topics.ts';
 export type {
-  TextBundle,
-  TextBundleChange,
-  TextCatalog,
-  TextCatalogsChange,
-  TextDoc,
-  TextLanguageMap,
-  TextLanguages,
-  TextNotifier,
-  TextPlain,
-  TextResource,
-  TextResourceDoc,
-  TextResourcePlain,
-  TextResourcePut,
-  TextResourcesChange,
-  TextValue,
-  TextVariations,
+  I18nBundle,
+  I18nBundleChange,
+  I18nCatalog,
+  I18nCatalogsChange,
+  I18nDoc,
+  I18nLanguageMap,
+  I18nLanguages,
+  I18nNotifier,
+  I18nPlain,
+  I18nResource,
+  I18nResourceDoc,
+  I18nResourcePlain,
+  I18nResourcePut,
+  I18nResourcesChange,
+  I18nValue,
+  I18nVariations,
 } from './types.ts';

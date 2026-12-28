@@ -1,15 +1,15 @@
-import { InvalidTextError } from './errors/invalid-text.error.ts';
-import { TextCatalogTypeItems, type TextCatalogType } from './text-catalog-type.ts';
+import { InvalidI18nError } from './errors/invalid-i18n.error.ts';
+import { I18nCatalogTypeItems, type I18nCatalogType } from './i18n-catalog-type.ts';
 import type {
-  TextBundle,
-  TextBundleChange,
-  TextCatalog,
-  TextCatalogsChange,
-  TextDoc,
-  TextResource,
-  TextResourcesChange,
-  TextValue,
-  TextVariations,
+  I18nBundle,
+  I18nBundleChange,
+  I18nCatalog,
+  I18nCatalogsChange,
+  I18nDoc,
+  I18nResource,
+  I18nResourcesChange,
+  I18nValue,
+  I18nVariations,
 } from './types.ts';
 
 /** Keys a read never takes as criteria: the language and the paging of a list. */
@@ -37,48 +37,48 @@ interface Subject {
  * Checks catalogs and resources as the text server produced them (a store of them, such as a
  * reference server, does it before it keeps them), and reads the variations of a query.
  */
-export interface TextCheck {
+export interface I18nCheck {
   /**
    * The catalog, checked.
-   * @throws {InvalidTextError} when it breaks the model.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  catalog(value: unknown): TextCatalog;
+  catalog(value: unknown): I18nCatalog;
   /**
    * The bundle, checked: a name without `#` and the catalog names it holds.
-   * @throws {InvalidTextError} when it breaks the model.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  bundle(value: unknown): TextBundle;
+  bundle(value: unknown): I18nBundle;
   /**
    * The resource, checked.
-   * @throws {InvalidTextError} when it breaks the model.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  resource(value: unknown): TextResource;
+  resource(value: unknown): I18nResource;
   /**
    * Catalogs that changed, as a broker or a webhook brings them, checked: catalog names, and each
-   * catalog a `TextDoc` (`{}` when removed).
-   * @throws {InvalidTextError} when it breaks the model.
+   * catalog an `I18nDoc` (`{}` when removed).
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  catalogsChange(value: unknown): TextCatalogsChange;
+  catalogsChange(value: unknown): I18nCatalogsChange;
   /**
-   * Resources of an entity that changed, checked: the entity, and each resource a `TextDoc` by its
+   * Resources of an entity that changed, checked: the entity, and each resource an `I18nDoc` by its
    * key (`{}` when removed).
-   * @throws {InvalidTextError} when it breaks the model.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  resourcesChange(value: unknown): TextResourcesChange;
+  resourcesChange(value: unknown): I18nResourcesChange;
   /**
    * A bundle that changed, checked: its name without `#` and the catalog names it holds now.
-   * @throws {InvalidTextError} when it breaks the model.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  bundleChange(value: unknown): TextBundleChange;
+  bundleChange(value: unknown): I18nBundleChange;
   /**
    * The variations of a read from its query: every key but the reserved ones (`language`, `lang`,
    * `names`, `limit`, `offset`), with all its values (`?device=mobile&device=tablet`).
    */
-  variations(query: Readonly<Record<string, unknown>>): TextVariations;
+  variations(query: Readonly<Record<string, unknown>>): I18nVariations;
 }
 
-class TextCheckImpl implements TextCheck {
-  catalog(value: unknown): TextCatalog {
+class I18nCheckImpl implements I18nCheck {
+  catalog(value: unknown): I18nCatalog {
     const body = this._object(value, { kind: 'catalog', name: '?' }, '$');
     const name = typeof body['name'] === 'string' ? body['name'] : '?';
     const subject: Subject = { kind: 'catalog', name };
@@ -86,14 +86,14 @@ class TextCheckImpl implements TextCheck {
       this._fail(subject, 'name', 'an FQN, with a part after # when it has one');
     }
     const type = body['type'];
-    if (!(TextCatalogTypeItems as readonly unknown[]).includes(type)) {
-      this._fail(subject, 'type', `one of ${TextCatalogTypeItems.join(', ')}`);
+    if (!(I18nCatalogTypeItems as readonly unknown[]).includes(type)) {
+      this._fail(subject, 'type', `one of ${I18nCatalogTypeItems.join(', ')}`);
     }
     this._produced(body, subject);
-    return { name, type: type as TextCatalogType, values: this._values(body, subject) };
+    return { name, type: type as I18nCatalogType, values: this._values(body, subject) };
   }
 
-  bundle(value: unknown): TextBundle {
+  bundle(value: unknown): I18nBundle {
     const body = this._object(value, { kind: 'bundle', name: '?' }, '$');
     const name = typeof body['name'] === 'string' ? body['name'] : '?';
     const subject: Subject = { kind: 'bundle', name };
@@ -112,7 +112,7 @@ class TextCheckImpl implements TextCheck {
     return { name, catalogs: [...new Set(catalogs as string[])] };
   }
 
-  resource(value: unknown): TextResource {
+  resource(value: unknown): I18nResource {
     const body = this._object(value, { kind: 'resource', name: '?' }, '$');
     const entity = typeof body['entity'] === 'string' ? body['entity'] : '';
     const key = typeof body['key'] === 'string' ? body['key'] : '';
@@ -132,10 +132,10 @@ class TextCheckImpl implements TextCheck {
     return { entity, key, values: this._values(body, subject) };
   }
 
-  catalogsChange(value: unknown): TextCatalogsChange {
+  catalogsChange(value: unknown): I18nCatalogsChange {
     const body = this._object(value, { kind: 'catalog', name: '?' }, '$');
     const catalogs = this._object(body['catalogs'], { kind: 'catalog', name: '?' }, 'catalogs');
-    const checked: Record<string, TextDoc> = {};
+    const checked: Record<string, I18nDoc> = {};
     for (const [name, doc] of Object.entries(catalogs)) {
       const subject: Subject = { kind: 'catalog', name };
       if (!CATALOG_NAME.test(name)) {
@@ -146,14 +146,14 @@ class TextCheckImpl implements TextCheck {
     return { catalogs: checked };
   }
 
-  resourcesChange(value: unknown): TextResourcesChange {
+  resourcesChange(value: unknown): I18nResourcesChange {
     const body = this._object(value, { kind: 'resource', name: '?' }, '$');
     const entity = typeof body['entity'] === 'string' ? body['entity'] : '';
     if (entity === '') {
       this._fail({ kind: 'resource', name: '?' }, 'entity', "the entity's FQN or URN");
     }
     const values = this._object(body['values'], { kind: 'resource', name: entity }, 'values');
-    const checked: Record<string, TextDoc> = {};
+    const checked: Record<string, I18nDoc> = {};
     for (const [key, doc] of Object.entries(values)) {
       const subject: Subject = { kind: 'resource', name: `${entity}:${key}` };
       this._key(key, subject, `values.${key}`);
@@ -162,13 +162,13 @@ class TextCheckImpl implements TextCheck {
     return { entity, values: checked };
   }
 
-  bundleChange(value: unknown): TextBundleChange {
+  bundleChange(value: unknown): I18nBundleChange {
     const body = this._object(value, { kind: 'bundle', name: '?' }, '$');
     const { name, catalogs } = this.bundle({ name: body['bundle'], catalogs: body['catalogs'] });
     return { bundle: name, catalogs };
   }
 
-  variations(query: Readonly<Record<string, unknown>>): TextVariations {
+  variations(query: Readonly<Record<string, unknown>>): I18nVariations {
     const out: Record<string, string[]> = {};
     for (const [key, raw] of Object.entries(query)) {
       if (RESERVED_QUERY.has(key)) {
@@ -194,9 +194,9 @@ class TextCheckImpl implements TextCheck {
   }
 
   /** The values: each a text in its languages. */
-  private _values(body: Record<string, unknown>, subject: Subject): Record<string, TextValue> {
+  private _values(body: Record<string, unknown>, subject: Subject): Record<string, I18nValue> {
     const values = this._object(body['values'], subject, 'values');
-    const checked: Record<string, TextValue> = {};
+    const checked: Record<string, I18nValue> = {};
     for (const [key, text] of Object.entries(values)) {
       const path = `values.${key}`;
       this._key(key, subject, path);
@@ -210,25 +210,25 @@ class TextCheckImpl implements TextCheck {
   }
 
   /** A text in its languages: language codes to strings, at least one. */
-  private _value(entry: Record<string, unknown>, subject: Subject, path: string): TextValue {
+  private _value(entry: Record<string, unknown>, subject: Subject, path: string): I18nValue {
     const entries = Object.entries(entry);
     if (entries.length === 0) {
       this._fail(subject, path, 'a text in at least one language');
     }
     this._languages(entry, subject, path);
-    return entry as TextValue;
+    return entry as I18nValue;
   }
 
   /** Resolved texts by key, each in the languages it has (none when not published in any). */
-  private _doc(value: unknown, subject: Subject, path: string): TextDoc {
+  private _doc(value: unknown, subject: Subject, path: string): I18nDoc {
     const doc = this._object(value, subject, path);
-    const checked: Record<string, TextValue> = {};
+    const checked: Record<string, I18nValue> = {};
     for (const [key, text] of Object.entries(doc)) {
       const at = `${path}.${key}`;
       this._key(key, subject, at);
       const entry = this._object(text, subject, at);
       this._languages(entry, subject, at);
-      checked[key] = entry as TextValue;
+      checked[key] = entry as I18nValue;
     }
     return checked;
   }
@@ -260,9 +260,9 @@ class TextCheckImpl implements TextCheck {
   }
 
   private _fail(subject: Subject, path: string, reason: string): never {
-    throw new InvalidTextError({ kind: subject.kind, name: subject.name, path, reason });
+    throw new InvalidI18nError({ kind: subject.kind, name: subject.name, path, reason });
   }
 }
 
-/** Checks catalogs, resources and the criteria of a read: `textCheck.catalog(body)`. */
-export const textCheck: TextCheck = new TextCheckImpl();
+/** Checks catalogs, resources and the criteria of a read: `i18nCheck.catalog(body)`. */
+export const i18nCheck: I18nCheck = new I18nCheckImpl();

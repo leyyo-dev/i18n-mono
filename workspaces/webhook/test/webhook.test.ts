@@ -13,23 +13,23 @@ import { testMatch, testTool } from '@leyyo/core/testing';
 import { HttpClient } from '@leyyo/http';
 import { MemoryHttpClientProvider, type MemoryHttpClientHandler } from '@leyyo/http/testing';
 import {
-  textCheck,
-  TextReadApi,
-  textResolver,
-  TextResourceApi,
+  i18nCheck,
+  I18nReadApi,
+  i18nResolver,
+  I18nResourceApi,
   type LanguageNamesQuery,
   type NamesQuery,
   type PickTextsInput,
   type PutResourceInput,
-  type TextDoc,
-  type TextLanguageMap,
-  type TextPlain,
-  type TextResource,
+  type I18nDoc,
+  type I18nLanguageMap,
+  type I18nPlain,
+  type I18nResource,
 } from '@leyyo/i18n';
-import { textClient } from '@leyyo/i18n-client';
-import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
-import { textWebhookApi, TEXT_CHANGE_TYPES, type TextChangeNotice } from '@leyyo/i18n-webhook';
-import { webhookTextNotifier } from '@leyyo/i18n-webhook/notifier';
+import { i18nClient } from '@leyyo/i18n-client';
+import { httpI18nReader, httpI18nSender } from '@leyyo/i18n-http';
+import { i18nWebhookApi, I18N_CHANGE_TYPES, type I18nChangeNotice } from '@leyyo/i18n-webhook';
+import { webhookI18nNotifier } from '@leyyo/i18n-webhook/notifier';
 import { dataProtection, keyRing } from '@leyyo/protect';
 import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
@@ -39,26 +39,26 @@ import { webhookSignature } from '@leyyo/webhook-signature';
 
 /** Where the text server believes the service is; the test sends it to the local server. */
 const SERVICE = 'https://orders.example.com';
-const heard: TextChangeNotice[] = [];
+const heard: I18nChangeNotice[] = [];
 /** The secret of the service's endpoint at the text server, once it is registered. */
 let secret = '';
 let base = '';
 
 // The texts of a small text server, as it produced them; `tenant=acme` gets its own wording.
-const catalogs = new Map<string, TextDoc>([
+const catalogs = new Map<string, I18nDoc>([
   ['company.p.Task#properties', { code: { tr: 'Görev no', en: 'Task no' } }],
 ]);
 const bundles = new Map<string, readonly string[]>([
   ['company.p.web', ['company.p.Task#properties']],
 ]);
-const resources = new Map<string, TextDoc>();
+const resources = new Map<string, I18nDoc>();
 
 const docsOf = (
   names: readonly string[],
   ctx: HandlerContext | undefined,
-): Record<string, TextDoc> => {
-  const variations = textCheck.variations(ctx?.find(HTTP_REQUEST)?.query ?? {});
-  const out: Record<string, TextDoc> = {};
+): Record<string, I18nDoc> => {
+  const variations = i18nCheck.variations(ctx?.find(HTTP_REQUEST)?.query ?? {});
+  const out: Record<string, I18nDoc> = {};
   for (const name of names) {
     const doc = catalogs.get(name);
     if (doc !== undefined) {
@@ -69,20 +69,20 @@ const docsOf = (
   return out;
 };
 
-const plainOf = (docs: Record<string, TextDoc>, language: string): Record<string, TextPlain> =>
+const plainOf = (docs: Record<string, I18nDoc>, language: string): Record<string, I18nPlain> =>
   Object.fromEntries(
-    Object.entries(docs).map(([n, d]) => [n, textResolver.plain(d, language, 'en')]),
+    Object.entries(docs).map(([n, d]) => [n, i18nResolver.plain(d, language, 'en')]),
   );
 
 // A text server is an application of any namespace, never of `leyyo.`.
 @Fqn('velo.texts.ReadController')
 @Controller()
-class ReadController extends TextReadApi {
-  override languages(): Promise<TextLanguageMap> {
+class ReadController extends I18nReadApi {
+  override languages(): Promise<I18nLanguageMap> {
     return Promise.resolve({ publishable: ['tr', 'en'], default: 'en', aliases: {} });
   }
 
-  override bundleDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
+  override bundleDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, I18nDoc>> {
     return Promise.resolve(
       docsOf(
         input.names.flatMap((b) => bundles.get(b) ?? []),
@@ -94,7 +94,7 @@ class ReadController extends TextReadApi {
   override bundleTexts(
     input: LanguageNamesQuery,
     ctx?: HandlerContext,
-  ): Promise<Record<string, TextPlain>> {
+  ): Promise<Record<string, I18nPlain>> {
     const docs = docsOf(
       input.names.flatMap((b) => bundles.get(b) ?? []),
       ctx,
@@ -102,19 +102,19 @@ class ReadController extends TextReadApi {
     return Promise.resolve(plainOf(docs, input.language));
   }
 
-  override catalogDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, TextDoc>> {
+  override catalogDocs(input: NamesQuery, ctx?: HandlerContext): Promise<Record<string, I18nDoc>> {
     return Promise.resolve(docsOf(input.names, ctx));
   }
 
   override catalogTexts(
     input: LanguageNamesQuery,
     ctx?: HandlerContext,
-  ): Promise<Record<string, TextPlain>> {
+  ): Promise<Record<string, I18nPlain>> {
     return Promise.resolve(plainOf(docsOf(input.names, ctx), input.language));
   }
 
-  override pickTexts(input: PickTextsInput): Promise<Record<string, TextPlain>> {
-    const found: Record<string, TextDoc> = {};
+  override pickTexts(input: PickTextsInput): Promise<Record<string, I18nPlain>> {
+    const found: Record<string, I18nDoc> = {};
     for (const key of input.keys) {
       const doc = resources.get(`${input.entity} ${key}`);
       if (doc !== undefined) {
@@ -127,9 +127,9 @@ class ReadController extends TextReadApi {
 
 @Fqn('velo.texts.ResourceController')
 @Controller()
-class ResourceController extends TextResourceApi {
-  override put(input: PutResourceInput): Promise<TextResource> {
-    const resource = textCheck.resource({
+class ResourceController extends I18nResourceApi {
+  override put(input: PutResourceInput): Promise<I18nResource> {
+    const resource = i18nCheck.resource({
       entity: input.entity,
       key: input.key,
       values: input.values,
@@ -199,7 +199,7 @@ beforeAll(async () => {
     controllers: [
       ReadController,
       ResourceController,
-      textWebhookApi({
+      i18nWebhookApi({
         secrets: () => [secret],
         onChange: (change) => {
           heard.push(change);
@@ -230,15 +230,15 @@ afterAll(async () => {
 
 describe('over HTTP', () => {
   test('[i18n-t132] the text server names the change through @leyyo/webhook; the service reads the texts again', async () => {
-    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
-    testMatch.same(await textClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] }), {
+    i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts') });
+    testMatch.same(await i18nClient.bundlePlain(['company.p.web'], 'tr', { tenant: ['acme'] }), {
       'company.p.Task#properties': { code: 'İş no' },
     });
-    testMatch.same(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
+    testMatch.same(await i18nClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
       'company.p.Task#properties': { code: 'Task no' },
     });
     // The text server changes the catalog and tells the service, by name only.
-    const notifier = webhookTextNotifier({ owner: 'orders', bundles: ['company.p.web'] });
+    const notifier = webhookI18nNotifier({ owner: 'orders', bundles: ['company.p.web'] });
     const changed = { code: { tr: 'Kod', en: 'Code' } };
     catalogs.set('company.p.Task#properties', changed);
     await notifier.catalogsChanged({
@@ -250,45 +250,45 @@ describe('over HTTP', () => {
     assert.equal(items.length, 1);
     assert.equal(items[0]?.status, 'succeeded');
     testMatch.same(heard.at(-1), { kind: 'catalogs', catalogs: ['company.p.Task#properties'] });
-    testMatch.same(await textClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
+    testMatch.same(await i18nClient.catalogPlain(['company.p.Task#properties'], 'en', {}), {
       'company.p.Task#properties': { code: 'Code' },
     });
   });
 
   test('[i18n-t124] a service in the app mode sends its resources; the server mode reads them', async () => {
-    textClient.configure({
+    i18nClient.configure({
       mode: 'app',
-      reader: httpTextReader('texts'),
-      sender: httpTextSender('texts'),
+      reader: httpI18nReader('texts'),
+      sender: httpI18nSender('texts'),
     });
-    await textClient.sendResource('company.p.Product', '3425678|03', {
+    await i18nClient.sendResource('company.p.Product', '3425678|03', {
       name: { tr: 'Bmw 316 XU' },
     });
-    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
+    i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts') });
     testMatch.same(
-      await textClient.resourcePlain('company.p.Product', ['3425678|03', 'none'], 'tr', {}),
+      await i18nClient.resourcePlain('company.p.Product', ['3425678|03', 'none'], 'tr', {}),
       { '3425678|03': { name: 'Bmw 316 XU' } },
     );
   });
 
   test('[i18n-t133] resource and bundle notices clear by name; a notice of an unknown type is taken and ignored', async () => {
-    textClient.configure({ mode: 'server', reader: httpTextReader('texts') });
+    i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts') });
     resources.set('company.p.Product 7', { name: { tr: 'Eski' } });
-    testMatch.same(await textClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
+    testMatch.same(await i18nClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
       '7': { name: 'Eski' },
     });
     resources.set('company.p.Product 7', { name: { tr: 'Yeni' } });
     const sent = await notify(
-      notice(TEXT_CHANGE_TYPES.resources, { entity: 'company.p.Product', keys: ['7'] }),
+      notice(I18N_CHANGE_TYPES.resources, { entity: 'company.p.Product', keys: ['7'] }),
       { secrets: [secret] },
     );
     assert.equal(sent.status, 204);
-    testMatch.same(await textClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
+    testMatch.same(await i18nClient.resourcePlain('company.p.Product', ['7'], 'tr', {}), {
       '7': { name: 'Yeni' },
     });
     assert.equal(
       (
-        await notify(notice(TEXT_CHANGE_TYPES.bundle, { bundle: 'company.p.web' }), {
+        await notify(notice(I18N_CHANGE_TYPES.bundle, { bundle: 'company.p.web' }), {
           secrets: [secret],
         })
       ).status,
@@ -307,22 +307,22 @@ describe('over HTTP', () => {
 describe('security of the webhook', () => {
   test('[i18n-t134] the webhook does not open without secrets; a second one never replaces the first', () => {
     assert.throws(
-      () => textWebhookApi(undefined as unknown as Parameters<typeof textWebhookApi>[0]),
+      () => i18nWebhookApi(undefined as unknown as Parameters<typeof i18nWebhookApi>[0]),
       DeveloperError,
     );
     assert.equal(
-      testTool.codeOf(() => textWebhookApi({} as Parameters<typeof textWebhookApi>[0])),
+      testTool.codeOf(() => i18nWebhookApi({} as Parameters<typeof i18nWebhookApi>[0])),
       'leyyo.i18n.webhook.no-secrets',
     );
     assert.equal(
-      testTool.codeOf(() => textWebhookApi({ secrets: ['whsec_other'] })),
+      testTool.codeOf(() => i18nWebhookApi({ secrets: ['whsec_other'] })),
       'leyyo.i18n.webhook.opened-twice',
     );
   });
 
   test('[i18n-t135] a notice without a valid signature is refused with 401 before its body is read', async () => {
     const count = heard.length;
-    const body = notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
+    const body = notice(I18N_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
     assert.equal((await notify(body)).status, 401);
     assert.equal((await notify(body, { secrets: [webhookSignature.createSecret()] })).status, 401);
     assert.equal(
@@ -335,10 +335,10 @@ describe('security of the webhook', () => {
   test('[i18n-t136] a signed notice with malformed data is refused with 422 and clears nothing', async () => {
     const count = heard.length;
     for (const body of [
-      notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: 'x' }),
-      notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['not a name'] }),
-      notice(TEXT_CHANGE_TYPES.resources, { entity: '', keys: ['1'] }),
-      notice(TEXT_CHANGE_TYPES.bundle, null),
+      notice(I18N_CHANGE_TYPES.catalogs, { catalogs: 'x' }),
+      notice(I18N_CHANGE_TYPES.catalogs, { catalogs: ['not a name'] }),
+      notice(I18N_CHANGE_TYPES.resources, { entity: '', keys: ['1'] }),
+      notice(I18N_CHANGE_TYPES.bundle, null),
     ]) {
       assert.equal((await notify(body, { secrets: [secret] })).status, 422, JSON.stringify(body));
     }
@@ -347,7 +347,7 @@ describe('security of the webhook', () => {
 
   test('[i18n-t137] a notice repeated with its webhook-id runs again by default, without a store of ids', async () => {
     const count = heard.length;
-    const body = notice(TEXT_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
+    const body = notice(I18N_CHANGE_TYPES.catalogs, { catalogs: ['company.p.Task#properties'] });
     assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
     assert.equal((await notify(body, { id: 'msg_t137', secrets: [secret] })).status, 204);
     assert.equal(heard.length, count + 2);

@@ -131,7 +131,7 @@ callLanguage.defaultLocale`. Entries with a malformed weight, extensions and mat
 A locale's texts are a layer over its language: a file of its own next to the language files,
 named after the canonical tag (`assets/i18n/pt-BR.json`, `assets/i18n/en-x-foo-bar.json`),
 holding only the texts that differ. `locales.attach()` checks the names (`leyyo.i18n.locale-file`)
-and gives `texts` of `@leyyo/common-i18n` the fallback chain: `pt-BR-x-legal` → `pt-BR` → `pt` →
+and gives `i18n` of `@leyyo/common-i18n` the fallback chain: `pt-BR-x-legal` → `pt-BR` → `pt` →
 the default language; a `parent` given at registration replaces the shorter forms. A text server
 sends locale texts the same way, as further keys of a text's languages (`{ "pt": "…",
 "pt-BR": "…" }`).

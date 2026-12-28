@@ -5,4 +5,4 @@ import { FQN } from '../leyyo/namespace.ts';
 @ErrorDef(FQN, {
   message: 'The text {{kind}} {{name}} does not exist',
 })
-export class TextNotFoundError extends NotFoundError {}
+export class I18nNotFoundError extends NotFoundError {}

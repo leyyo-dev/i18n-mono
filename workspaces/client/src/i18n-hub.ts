@@ -2,57 +2,57 @@ import { BaseError, hub, logger } from '@leyyo/core';
 import {
   BUNDLE_EVENT,
   CATALOG_EVENT,
-  InvalidTextError,
+  InvalidI18nError,
   RESOURCES_EVENT,
-  textCheck,
-  textTopics,
-  type TextBundleChange,
-  type TextCatalogsChange,
-  type TextDoc,
-  type TextResourcesChange,
+  i18nCheck,
+  i18nTopics,
+  type I18nBundleChange,
+  type I18nCatalogsChange,
+  type I18nDoc,
+  type I18nResourcesChange,
 } from '@leyyo/i18n';
-import { textClient, useLiveListener } from './text-client.ts';
+import { i18nClient, useLiveListener } from './i18n-client.ts';
 
-const log = logger.named('leyyo.i18n.TextHub');
+const log = logger.named('leyyo.i18n.I18nHub');
 
 /** Called when listened catalogs of a bundle change: the bundle and those catalogs. */
 export type BundleListener = (
   bundle: string,
-  catalogs: Readonly<Record<string, TextDoc>>,
+  catalogs: Readonly<Record<string, I18nDoc>>,
 ) => Promise<void> | void;
 /** Called when listened catalogs change. */
-export type CatalogListener = (catalogs: Readonly<Record<string, TextDoc>>) => Promise<void> | void;
+export type CatalogListener = (catalogs: Readonly<Record<string, I18nDoc>>) => Promise<void> | void;
 /** Called when resources of a listened entity change. */
 export type ResourceListener = (
   entity: string,
-  values: Readonly<Record<string, TextDoc>>,
+  values: Readonly<Record<string, I18nDoc>>,
 ) => Promise<void> | void;
 
 /** A listening; `stop()` ends it, the subscription stops with the last listening of a topic. */
-export interface TextListening {
+export interface I18nListening {
   stop(): Promise<void>;
 }
 
 /**
  * The text changes of a text server for a service, through the hub of `@leyyo/core`: one topic per
- * catalog, entity and bundle (`textTopics`, the leyyo rule `nam.3.6`), needed with
+ * catalog, entity and bundle (`i18nTopics`, the leyyo rule `nam.3.6`), needed with
  * `hub.need('i18n', ...)` in the `broadcast` mode, so every pod hears every change; the
  * application gives the hub where topics are heard (`hub.useTopics(brokerHubTopics(broker))`).
- * Every change is applied to `textClient` first (once, however many listen to it), then given to
+ * Every change is applied to `i18nClient` first (once, however many listen to it), then given to
  * the listeners. A topic listened to twice (a catalog alone and through a bundle) is one need: the
  * second is passive and keeps it while the first goes. It is the channel of `EntityTextListener`
  * of `@leyyo/entity` as it is (`listenResources`).
  */
-export interface TextHub {
+export interface I18nHub {
   /**
    * Listens to the bundles: their changes and the changes of their catalogs. A bundle that gets
    * new catalogs listens to them from then on.
    */
-  listenBundles(bundles: readonly string[], listener: BundleListener): Promise<TextListening>;
+  listenBundles(bundles: readonly string[], listener: BundleListener): Promise<I18nListening>;
   /** Listens to the catalogs. */
-  listenCatalogs(catalogs: readonly string[], listener: CatalogListener): Promise<TextListening>;
+  listenCatalogs(catalogs: readonly string[], listener: CatalogListener): Promise<I18nListening>;
   /** Listens to the resources of the entities (the `server` mode). */
-  listenResources(entities: readonly string[], listener: ResourceListener): Promise<TextListening>;
+  listenResources(entities: readonly string[], listener: ResourceListener): Promise<I18nListening>;
   /** Resolves when the hub follows every listening (a bundle's new catalogs included). */
   whenSynced(): Promise<void>;
   /** Stops every listening. */
@@ -66,7 +66,7 @@ interface Listening {
   readonly listener: BundleListener | CatalogListener | ResourceListener;
 }
 
-class TextHubImpl implements TextHub {
+class I18nHubImpl implements I18nHub {
   private readonly _listenings = new Set<Listening>();
   /** The catalogs of each listened bundle. */
   private readonly _bundles = new Map<string, readonly string[]>();
@@ -76,20 +76,20 @@ class TextHubImpl implements TextHub {
   async listenBundles(
     bundles: readonly string[],
     listener: BundleListener,
-  ): Promise<TextListening> {
+  ): Promise<I18nListening> {
     for (const bundle of bundles) {
       if (!this._bundles.has(bundle)) {
-        this._bundles.set(bundle, await textClient.bundleCatalogs(bundle));
+        this._bundles.set(bundle, await i18nClient.bundleCatalogs(bundle));
       }
     }
     return this._add({ kind: 'bundle', names: new Set(bundles), listener });
   }
 
-  listenCatalogs(catalogs: readonly string[], listener: CatalogListener): Promise<TextListening> {
+  listenCatalogs(catalogs: readonly string[], listener: CatalogListener): Promise<I18nListening> {
     return this._add({ kind: 'catalog', names: new Set(catalogs), listener });
   }
 
-  listenResources(entities: readonly string[], listener: ResourceListener): Promise<TextListening> {
+  listenResources(entities: readonly string[], listener: ResourceListener): Promise<I18nListening> {
     return this._add({ kind: 'resource', names: new Set(entities), listener });
   }
 
@@ -102,7 +102,7 @@ class TextHubImpl implements TextHub {
     await this._resync();
   }
 
-  private async _add(listening: Listening): Promise<TextListening> {
+  private async _add(listening: Listening): Promise<I18nListening> {
     this._listenings.add(listening);
     await this._resync();
     return {
@@ -119,13 +119,13 @@ class TextHubImpl implements TextHub {
     for (const l of this._listenings) {
       for (const name of l.names) {
         if (l.kind === 'catalog') {
-          topics.add(textTopics.catalog(name));
+          topics.add(i18nTopics.catalog(name));
         } else if (l.kind === 'resource') {
-          topics.add(textTopics.resource(name));
+          topics.add(i18nTopics.resource(name));
         } else {
-          topics.add(textTopics.bundle(name));
+          topics.add(i18nTopics.bundle(name));
           for (const catalog of this._bundles.get(name) ?? []) {
-            topics.add(textTopics.catalog(catalog));
+            topics.add(i18nTopics.catalog(catalog));
           }
         }
       }
@@ -154,22 +154,22 @@ class TextHubImpl implements TextHub {
   }
 
   /**
-   * Checks a message before it is used (`textCheck`); a malformed one is logged and dropped, since
+   * Checks a message before it is used (`i18nCheck`); a malformed one is logged and dropped, since
    * delivering it again would never make it valid.
    */
   private async _handle(topic: string, data: unknown): Promise<void> {
     if (topic.endsWith(`.${CATALOG_EVENT}`)) {
-      const change = this._checked(topic, () => textCheck.catalogsChange(data));
+      const change = this._checked(topic, () => i18nCheck.catalogsChange(data));
       if (change !== undefined) {
         await this._catalogs(change);
       }
     } else if (topic.endsWith(`.${RESOURCES_EVENT}`)) {
-      const change = this._checked(topic, () => textCheck.resourcesChange(data));
+      const change = this._checked(topic, () => i18nCheck.resourcesChange(data));
       if (change !== undefined) {
         await this._resources(change);
       }
     } else if (topic.endsWith(`.${BUNDLE_EVENT}`)) {
-      const change = this._checked(topic, () => textCheck.bundleChange(data));
+      const change = this._checked(topic, () => i18nCheck.bundleChange(data));
       if (change !== undefined) {
         await this._bundle(change);
       }
@@ -177,14 +177,14 @@ class TextHubImpl implements TextHub {
   }
 
   /**
-   * A message checked by `textCheck`; a malformed one is logged and dropped (`undefined`), since
+   * A message checked by `i18nCheck`; a malformed one is logged and dropped (`undefined`), since
    * delivering it again would never make it valid.
    */
   private _checked<T>(topic: string, check: () => T): T | undefined {
     try {
       return check();
     } catch (e) {
-      if (!(e instanceof InvalidTextError)) {
+      if (!(e instanceof InvalidI18nError)) {
         throw e;
       }
       log.warn('a malformed text change was dropped', e, { topic });
@@ -192,7 +192,7 @@ class TextHubImpl implements TextHub {
     }
   }
 
-  private async _catalogs(change: TextCatalogsChange): Promise<void> {
+  private async _catalogs(change: I18nCatalogsChange): Promise<void> {
     // Two names may meet on one topic: keep only the catalogs someone listens to.
     const wanted = new Set<string>();
     for (const l of this._listenings) {
@@ -210,7 +210,7 @@ class TextHubImpl implements TextHub {
     if (Object.keys(catalogs).length === 0) {
       return;
     }
-    await textClient.applyCatalogs({ catalogs });
+    await i18nClient.applyCatalogs({ catalogs });
     for (const l of this._listenings) {
       if (l.kind === 'catalog') {
         const own = this._pick(catalogs, l.names);
@@ -228,25 +228,25 @@ class TextHubImpl implements TextHub {
     }
   }
 
-  private async _resources(change: TextResourcesChange): Promise<void> {
+  private async _resources(change: I18nResourcesChange): Promise<void> {
     const listenings = [...this._listenings].filter(
       (l) => l.kind === 'resource' && l.names.has(change.entity),
     );
     if (listenings.length === 0) {
       return;
     }
-    await textClient.applyResources(change);
+    await i18nClient.applyResources(change);
     for (const l of listenings) {
       await this._call(() => (l.listener as ResourceListener)(change.entity, change.values));
     }
   }
 
-  private async _bundle(change: TextBundleChange): Promise<void> {
+  private async _bundle(change: I18nBundleChange): Promise<void> {
     const before = this._bundles.get(change.bundle);
     if (before === undefined) {
       return;
     }
-    await textClient.applyBundle(change);
+    await i18nClient.applyBundle(change);
     this._bundles.set(change.bundle, change.catalogs);
     // Never awaited here: the consumer that runs this handler stops in it, after the handler.
     this._resync().catch((e: unknown) => {
@@ -258,7 +258,7 @@ class TextHubImpl implements TextHub {
     if (added.length === 0) {
       return;
     }
-    const docs = await textClient.catalogValues(added, {});
+    const docs = await i18nClient.catalogValues(added, {});
     for (const l of this._listenings) {
       if (l.kind === 'bundle' && l.names.has(change.bundle)) {
         await this._call(() => (l.listener as BundleListener)(change.bundle, docs));
@@ -268,9 +268,9 @@ class TextHubImpl implements TextHub {
 
   /** The catalogs among `names`; `undefined` when none. */
   private _pick(
-    catalogs: Readonly<Record<string, TextDoc>>,
+    catalogs: Readonly<Record<string, I18nDoc>>,
     names: ReadonlySet<string>,
-  ): Record<string, TextDoc> | undefined {
+  ): Record<string, I18nDoc> | undefined {
     const own = Object.fromEntries(Object.entries(catalogs).filter(([n]) => names.has(n)));
     return Object.keys(own).length === 0 ? undefined : own;
   }
@@ -285,12 +285,12 @@ class TextHubImpl implements TextHub {
   }
 }
 
-/** The text changes of a service through the hub: `await textHub.listenBundles([...], listener)`. */
-export const textHub: TextHub = new TextHubImpl();
+/** The text changes of a service through the hub: `await i18nHub.listenBundles([...], listener)`. */
+export const i18nHub: I18nHub = new I18nHubImpl();
 
 // A live source of the client listens to its bundles here.
 useLiveListener((bundles) => {
-  const listening = textHub
+  const listening = i18nHub
     .listenBundles(bundles, () => undefined)
     .catch((e: unknown) => {
       // The bundles could not be read (the text server is down): the source still loads on demand.

@@ -1,16 +1,16 @@
 import { DeveloperError, LanguageCodeItems, type LanguageCode } from '@leyyo/core';
 import { LanguageNotEditableError } from './errors/language-not-editable.error.ts';
 import { UnknownLanguageError } from './errors/unknown-language.error.ts';
-import type { TextDoc, TextLanguageMap, TextLanguages, TextValue } from './types.ts';
+import type { I18nDoc, I18nLanguageMap, I18nLanguages, I18nValue } from './types.ts';
 
 /** What a check of a written text is about, for its errors. */
-export interface TextSubject {
+export interface I18nSubject {
   readonly kind: 'catalog' | 'resource';
   readonly name: string;
 }
 
 /** The languages of a text server that has none set: every code, English by default. */
-const OPEN: TextLanguages = {
+const OPEN: I18nLanguages = {
   editable: LanguageCodeItems,
   publishable: LanguageCodeItems,
   default: 'en',
@@ -23,9 +23,9 @@ const OPEN: TextLanguages = {
  * alias or the default. A write fails on a language that is unknown or not editable, and the
  * default always gets a text: the first filled language, in the order of `editable`.
  */
-export interface TextLanguagesTool {
+export interface I18nLanguagesTool {
   /** The languages of a server that has none set: every code, English by default. */
-  readonly open: TextLanguages;
+  readonly open: I18nLanguages;
   /**
    * The settings, checked.
    * @throws {DeveloperError} `leyyo.i18n.languages.unknown` for a code that is not of ISO 639-1,
@@ -34,29 +34,29 @@ export interface TextLanguagesTool {
    * to a language that is not published.
    * @see ISO 639-1
    */
-  check(settings: TextLanguages): TextLanguages;
+  check(settings: I18nLanguages): I18nLanguages;
   /**
    * The language a read gets: the given one when published (`tr-TR` taken as `tr`), its alias,
    * else the default; never an error.
    */
-  resolve(requested: string | undefined, settings: TextLanguages | TextLanguageMap): LanguageCode;
+  resolve(requested: string | undefined, settings: I18nLanguages | I18nLanguageMap): LanguageCode;
   /** What clients need to resolve languages themselves. */
-  map(settings: TextLanguages): TextLanguageMap;
+  map(settings: I18nLanguages): I18nLanguageMap;
   /**
    * A written text, checked and with the default filled from the first filled language.
    * @throws {UnknownLanguageError} for a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a language that is not editable.
    * @see ISO 639-1
    */
-  write(value: TextValue, settings: TextLanguages, subject: TextSubject, path: string): TextValue;
+  write(value: I18nValue, settings: I18nLanguages, subject: I18nSubject, path: string): I18nValue;
   /** Only the published languages of every text. */
-  publish(doc: TextDoc, settings: TextLanguages): TextDoc;
+  publish(doc: I18nDoc, settings: I18nLanguages): I18nDoc;
 }
 
-class TextLanguagesToolImpl implements TextLanguagesTool {
+class I18nLanguagesToolImpl implements I18nLanguagesTool {
   readonly open = OPEN;
 
-  check(settings: TextLanguages): TextLanguages {
+  check(settings: I18nLanguages): I18nLanguages {
     const codes = [
       ...settings.editable,
       ...settings.publishable,
@@ -128,7 +128,7 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     return settings;
   }
 
-  resolve(requested: string | undefined, settings: TextLanguages | TextLanguageMap): LanguageCode {
+  resolve(requested: string | undefined, settings: I18nLanguages | I18nLanguageMap): LanguageCode {
     const code = (requested ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
     if ((settings.publishable as readonly string[]).includes(code)) {
       return code as LanguageCode;
@@ -142,7 +142,7 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     return alias ?? settings.default;
   }
 
-  map(settings: TextLanguages): TextLanguageMap {
+  map(settings: I18nLanguages): I18nLanguageMap {
     return {
       publishable: settings.publishable,
       default: settings.default,
@@ -150,7 +150,7 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     };
   }
 
-  write(value: TextValue, settings: TextLanguages, subject: TextSubject, path: string): TextValue {
+  write(value: I18nValue, settings: I18nLanguages, subject: I18nSubject, path: string): I18nValue {
     this._check(value, settings, subject, path);
     if (value[settings.default] !== undefined) {
       return value;
@@ -163,8 +163,8 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
   /** The languages of a text: known and editable. */
   private _check(
     value: Readonly<Record<string, string>>,
-    settings: TextLanguages,
-    subject: TextSubject,
+    settings: I18nLanguages,
+    subject: I18nSubject,
     path: string,
   ): void {
     for (const language of Object.keys(value)) {
@@ -178,11 +178,11 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
     }
   }
 
-  publish(doc: TextDoc, settings: TextLanguages): TextDoc {
+  publish(doc: I18nDoc, settings: I18nLanguages): I18nDoc {
     if (settings.publishable === LanguageCodeItems) {
       return doc;
     }
-    const out: Record<string, TextValue> = {};
+    const out: Record<string, I18nValue> = {};
     for (const [key, value] of Object.entries(doc)) {
       out[key] = Object.fromEntries(
         Object.entries(value).filter(([code]) =>
@@ -198,5 +198,5 @@ class TextLanguagesToolImpl implements TextLanguagesTool {
   }
 }
 
-/** The languages of a text server: `textLanguages.resolve('az', settings)` → `tr`. */
-export const textLanguages: TextLanguagesTool = new TextLanguagesToolImpl();
+/** The languages of a text server: `i18nLanguages.resolve('az', settings)` → `tr`. */
+export const i18nLanguages: I18nLanguagesTool = new I18nLanguagesToolImpl();

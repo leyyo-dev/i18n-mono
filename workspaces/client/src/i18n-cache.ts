@@ -1,13 +1,13 @@
 import { config, DeveloperError, logger } from '@leyyo/core';
-import { TextClientConfig } from './config/text-client.config.ts';
+import { I18nClientConfig } from './config/i18n-client.config.ts';
 
-const log = logger.named('leyyo.i18n.TextCache');
+const log = logger.named('leyyo.i18n.I18nCache');
 
 /**
  * A cache shared by the pods of a service (Redis, Valkey, ...), under the local one. Its keys get
  * the cache's own prefix. `@leyyo/i18n-cache` gives one over a cache of `@leyyo/cache`.
  */
-export interface TextSharedCache {
+export interface I18nSharedCache {
   getMany(keys: readonly string[]): Promise<(string | undefined)[]>;
   setMany(entries: readonly (readonly [string, string])[], ttlSeconds: number): Promise<void>;
   delete(keys: readonly string[]): Promise<number>;
@@ -16,11 +16,11 @@ export interface TextSharedCache {
 }
 
 /**
- * Entries the local cache keeps by default (`maxLocalEntries` of `textClient.configure`): keys
+ * Entries the local cache keeps by default (`maxLocalEntries` of `i18nClient.configure`): keys
  * multiply by language, entity, resource key and variation, so a long-running pod would otherwise
  * grow without limit. 50,000 entries of small texts are some tens of MB at most.
  */
-export const TEXT_CACHE_MAX_LOCAL_ENTRIES = 50_000;
+export const I18N_CACHE_MAX_LOCAL_ENTRIES = 50_000;
 
 /** A key to read and the subject a change clears it by (a catalog, a bundle, a resource). */
 export interface CacheKey {
@@ -50,12 +50,12 @@ type SharedEntry = { readonly v: unknown } | { readonly m: 1 };
  * when it is found, the least recently read one when a new one would pass the limit; an eviction is
  * counted (`evicted`), the first one warned of, every one logged at debug.
  */
-export class TextCache {
+export class I18nCache {
   /** In the order of their last use, the least recent first. */
   private readonly _local = new Map<string, LocalEntry>();
   private readonly _subjects = new Map<string, Set<string>>();
   private readonly _flights = new Map<string, Promise<unknown>>();
-  private readonly _shared: TextSharedCache | undefined;
+  private readonly _shared: I18nSharedCache | undefined;
   private readonly _maxEntries: number;
   private _evicted = 0;
 
@@ -65,7 +65,7 @@ export class TextCache {
    * @throws {DeveloperError} `leyyo.i18n.client.invalid-max-local-entries` for a limit that is not
    * a whole number of 1 or more.
    */
-  constructor(shared: TextSharedCache | undefined, maxEntries = TEXT_CACHE_MAX_LOCAL_ENTRIES) {
+  constructor(shared: I18nSharedCache | undefined, maxEntries = I18N_CACHE_MAX_LOCAL_ENTRIES) {
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) {
       throw new DeveloperError(
         'leyyo.i18n.client.invalid-max-local-entries',
@@ -73,7 +73,7 @@ export class TextCache {
         {
           maxEntries,
           hint: 'The local cache keeps the texts of a pod; the limit keeps it from growing without end.',
-          fix: `Leave maxLocalEntries out (${String(TEXT_CACHE_MAX_LOCAL_ENTRIES)}) or give a whole number of 1 or more: textClient.configure({ ..., maxLocalEntries: 100000 }).`,
+          fix: `Leave maxLocalEntries out (${String(I18N_CACHE_MAX_LOCAL_ENTRIES)}) or give a whole number of 1 or more: i18nClient.configure({ ..., maxLocalEntries: 100000 }).`,
         },
       );
     }
@@ -250,7 +250,7 @@ export class TextCache {
   }
 
   /** Deletes the keys listed under the subjects in the shared cache, with their lists. */
-  private async _clearShared(shared: TextSharedCache, subjects: readonly string[]): Promise<void> {
+  private async _clearShared(shared: I18nSharedCache, subjects: readonly string[]): Promise<void> {
     const sharedKeys: string[] = [];
     for (const subject of subjects) {
       const index = this._indexKey(subject);
@@ -261,7 +261,7 @@ export class TextCache {
 
   /** Writes the entries to the shared cache and lists them under their subjects there. */
   private async _writeShared(
-    shared: TextSharedCache,
+    shared: I18nSharedCache,
     entries: readonly (readonly [CacheKey, unknown])[],
   ): Promise<void> {
     const found = entries.filter(([, v]) => v !== undefined);
@@ -287,8 +287,8 @@ export class TextCache {
    * How long texts are kept (the leyyo `cas` rule): `I18N_CLIENT_FOUND_TTL_SECONDS` (600) and
    * `I18N_CLIENT_MISSING_TTL_SECONDS` (300), the defaults before the config is loaded.
    */
-  private _ttls(): Pick<TextClientConfig, 'foundTtlSeconds' | 'missingTtlSeconds'> {
-    return config.isLoaded ? config.get(TextClientConfig) : new TextClientConfig();
+  private _ttls(): Pick<I18nClientConfig, 'foundTtlSeconds' | 'missingTtlSeconds'> {
+    return config.isLoaded ? config.get(I18nClientConfig) : new I18nClientConfig();
   }
 
   /**

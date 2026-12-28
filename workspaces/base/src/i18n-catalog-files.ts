@@ -1,8 +1,8 @@
 import pkg from '../package.json' with { type: 'json' };
-import { TextFileVersionError } from './errors/text-file-version.error.ts';
-import { textCheck } from './text-check.ts';
-import type { TextCatalogType } from './text-catalog-type.ts';
-import type { TextCatalog, TextValue } from './types.ts';
+import { I18nFileVersionError } from './errors/i18n-file-version.error.ts';
+import { i18nCheck } from './i18n-check.ts';
+import type { I18nCatalogType } from './i18n-catalog-type.ts';
+import type { I18nCatalog, I18nValue } from './types.ts';
 
 /**
  * A catalog as a file, the one shape of every export and import (the user, 2026-11-12):
@@ -14,59 +14,59 @@ import type { TextCatalog, TextValue } from './types.ts';
  *   "data": { "OrderLockedError": { "en": "Order {{orderId}} is locked", "tr": "" } } }
  * ```
  */
-export interface TextCatalogFile {
+export interface I18nCatalogFile {
   /** The major and minor version of `@leyyo/i18n` that wrote it (`2.0` for 2.0.x). */
   readonly version: string;
   /** The catalog's name, unique: an FQN with its part (`company.project.Task#properties`). */
   readonly name: string;
-  readonly type: TextCatalogType;
-  readonly data: Readonly<Record<string, TextValue>>;
+  readonly type: I18nCatalogType;
+  readonly data: Readonly<Record<string, I18nValue>>;
 }
 
 /** What `merge` gives: the catalog to keep and the texts it added (`key.language`). */
-export interface TextCatalogMerge {
-  readonly catalog: TextCatalog;
+export interface I18nCatalogMerge {
+  readonly catalog: I18nCatalog;
   readonly added: readonly string[];
 }
 
 /**
- * Writes and reads catalog files (`TextCatalogFile`) and merges an imported catalog into the
+ * Writes and reads catalog files (`I18nCatalogFile`) and merges an imported catalog into the
  * text server's: only the texts it lacks are added, an existing one is never overwritten.
  */
-export interface TextCatalogFiles {
+export interface I18nCatalogFiles {
   /** The version files are written with and must have: the major and minor of `@leyyo/i18n`. */
   readonly version: string;
   /** The file of a catalog. */
-  of(catalog: TextCatalog): TextCatalogFile;
+  of(catalog: I18nCatalog): I18nCatalogFile;
   /**
    * The catalog of a file: its version checked, its texts checked like every catalog
-   * (`textCheck.catalog`), empty texts and keys without a text left out.
-   * @throws {TextFileVersionError} when it was written by another major or minor.
-   * @throws {InvalidTextError} when it breaks the model.
+   * (`i18nCheck.catalog`), empty texts and keys without a text left out.
+   * @throws {I18nFileVersionError} when it was written by another major or minor.
+   * @throws {InvalidI18nError} when it breaks the model.
    */
-  read(value: unknown): TextCatalog;
+  read(value: unknown): I18nCatalog;
   /**
    * `current` with the texts of `incoming` it lacks: a key it does not have, or a language of a
    * key without a text. A text it has is kept as it is; `current` is not changed.
    */
-  merge(current: TextCatalog | undefined, incoming: TextCatalog): TextCatalogMerge;
+  merge(current: I18nCatalog | undefined, incoming: I18nCatalog): I18nCatalogMerge;
 }
 
-class TextCatalogFilesImpl implements TextCatalogFiles {
+class I18nCatalogFilesImpl implements I18nCatalogFiles {
   readonly version: string = pkg.version.split('.').slice(0, 2).join('.');
 
-  of(catalog: TextCatalog): TextCatalogFile {
+  of(catalog: I18nCatalog): I18nCatalogFile {
     return { version: this.version, name: catalog.name, type: catalog.type, data: catalog.values };
   }
 
-  read(value: unknown): TextCatalog {
+  read(value: unknown): I18nCatalog {
     const body =
       typeof value === 'object' && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : {};
     const name = typeof body['name'] === 'string' ? body['name'] : '?';
     if (body['version'] !== this.version) {
-      throw new TextFileVersionError({
+      throw new I18nFileVersionError({
         name,
         version: typeof body['version'] === 'string' ? body['version'] : String(body['version']),
         expected: this.version,
@@ -86,14 +86,14 @@ class TextCatalogFilesImpl implements TextCatalogFiles {
         }
       }
     }
-    return textCheck.catalog({
+    return i18nCheck.catalog({
       name: body['name'],
       type: body['type'],
       values: typeof data === 'object' && data !== null && !Array.isArray(data) ? values : data,
     });
   }
 
-  merge(current: TextCatalog | undefined, incoming: TextCatalog): TextCatalogMerge {
+  merge(current: I18nCatalog | undefined, incoming: I18nCatalog): I18nCatalogMerge {
     const values: Record<string, Record<string, string>> = {};
     for (const [key, text] of Object.entries(current?.values ?? {})) {
       values[key] = { ...text };
@@ -118,5 +118,5 @@ class TextCatalogFilesImpl implements TextCatalogFiles {
   }
 }
 
-/** Catalog files: `textCatalogFiles.of(catalog)`, `.read(json)`, `.merge(current, incoming)`. */
-export const textCatalogFiles: TextCatalogFiles = new TextCatalogFilesImpl();
+/** Catalog files: `i18nCatalogFiles.of(catalog)`, `.read(json)`, `.merge(current, incoming)`. */
+export const i18nCatalogFiles: I18nCatalogFiles = new I18nCatalogFilesImpl();

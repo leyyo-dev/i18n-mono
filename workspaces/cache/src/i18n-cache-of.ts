@@ -1,12 +1,12 @@
 import { cache, CacheBase } from '@leyyo/cache';
-import type { TextSharedCache } from '@leyyo/i18n-client';
+import type { I18nSharedCache } from '@leyyo/i18n-client';
 
 /**
  * A cache of `@leyyo/cache` as the shared cache of the text client: the connection itself, or the
  * name it was attached under (`main` by default), found on first use, so it may be attached later
  * than the client is set up.
  */
-class CacheTextShared implements TextSharedCache {
+class CacheI18nShared implements I18nSharedCache {
   private readonly _ref: CacheBase | string;
   private _cache: CacheBase | undefined;
 
@@ -42,10 +42,10 @@ class CacheTextShared implements TextSharedCache {
 
 /**
  * The shared cache of the text client over a cache of `@leyyo/cache`:
- * `textClient.configure({ mode: 'server', reader: httpTextReader('texts'), cache: textCacheOf('main') })`.
+ * `i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts'), cache: i18nCacheOf('main') })`.
  * @throws {DeveloperError} on first use, `leyyo.cache.not-found` when no cache is attached under
  * the name.
  */
-export function textCacheOf(ref: CacheBase | string = 'main'): TextSharedCache {
-  return new CacheTextShared(ref);
+export function i18nCacheOf(ref: CacheBase | string = 'main'): I18nSharedCache {
+  return new CacheI18nShared(ref);
 }

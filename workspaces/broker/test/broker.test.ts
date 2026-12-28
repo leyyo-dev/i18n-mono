@@ -4,11 +4,11 @@ import { testMatch } from '@leyyo/core/testing';
 import { config, envSource, hub, Logger, testResets } from '@leyyo/core';
 import { brokerHubTopics, BrokerUnavailableError } from '@leyyo/broker';
 import { BrokerMemory } from '@leyyo/broker/testing';
-import { InvalidTextError, textTopics, type TextDoc } from '@leyyo/i18n';
-import { textClient, textHub } from '@leyyo/i18n-client';
-import { textReaderOf } from '@leyyo/i18n-client/testing';
-import { brokerTextSender } from '@leyyo/i18n-broker';
-import { brokerTextNotifier, serveTextPuts } from '@leyyo/i18n-broker/server';
+import { InvalidI18nError, i18nTopics, type I18nDoc } from '@leyyo/i18n';
+import { i18nClient, i18nHub } from '@leyyo/i18n-client';
+import { i18nReaderOf } from '@leyyo/i18n-client/testing';
+import { brokerI18nSender } from '@leyyo/i18n-broker';
+import { brokerI18nNotifier, serveI18nPuts } from '@leyyo/i18n-broker/server';
 
 const source = envSource({ env: {} });
 
@@ -21,7 +21,7 @@ const until = (check: () => boolean): Promise<void> =>
     { timeout: 1000, interval: 10 },
   );
 
-const reader = textReaderOf({
+const reader = i18nReaderOf({
   bundles: (names) =>
     Promise.resolve(
       names.includes('company.p.web')
@@ -29,7 +29,7 @@ const reader = textReaderOf({
         : {},
     ),
   catalogs: (names) =>
-    Promise.resolve(Object.fromEntries(names.map((n): [string, TextDoc] => [n, { x: { tr: n } }]))),
+    Promise.resolve(Object.fromEntries(names.map((n): [string, I18nDoc] => [n, { x: { tr: n } }]))),
 });
 
 afterAll(async () => {
@@ -41,10 +41,10 @@ describe('changes over a broker', () => {
     config.load({ sources: [source] });
     const broker = BrokerMemory.create('texts').configure({}).attach();
     await broker.connect();
-    textClient.configure({ mode: 'server', reader });
+    i18nClient.configure({ mode: 'server', reader });
     hub.useTopics(brokerHubTopics(broker));
     await hub.start();
-    const channel = textHub;
+    const channel = i18nHub;
     const viaBundle: string[] = [];
     const alone: string[] = [];
     const entities: string[] = [];
@@ -57,7 +57,7 @@ describe('changes over a broker', () => {
     await channel.listenResources(['company.p.Product'], (entity, values) => {
       entities.push(`${entity} ${Object.keys(values).join(',')}`);
     });
-    const notifier = brokerTextNotifier(broker);
+    const notifier = brokerI18nNotifier(broker);
     await notifier.catalogsChanged({
       catalogs: {
         'company.p.Task#properties': { code: { tr: 'Kod' } },
@@ -72,7 +72,7 @@ describe('changes over a broker', () => {
     testMatch.same(viaBundle, ['company.p.web company.p.Task#properties']);
     testMatch.same(alone, ['company.p.Task#properties']);
     testMatch.same(entities, ['company.p.Product 1|01']);
-    testMatch.same(await textClient.catalogValues(['company.p.Task#properties'], {}), {
+    testMatch.same(await i18nClient.catalogValues(['company.p.Task#properties'], {}), {
       'company.p.Task#properties': { code: { tr: 'Kod' } },
     });
     // The bundle gets a catalog: the channel listens to it and gives its texts.
@@ -97,13 +97,13 @@ describe('changes over a broker', () => {
     const broker = BrokerMemory.create('puts').configure({}).attach();
     await broker.connect();
     const written: unknown[] = [];
-    const subscription = await serveTextPuts(broker, {
+    const subscription = await serveI18nPuts(broker, {
       putResource: (value) => {
         written.push(value);
         return Promise.resolve(value);
       },
     });
-    await brokerTextSender(broker).send({
+    await brokerI18nSender(broker).send({
       entity: 'company.P',
       key: '1',
       values: { n: { tr: 'A' } },
@@ -124,14 +124,14 @@ describe('changes over a broker', () => {
       lines.push(args);
     });
     try {
-      const subscription = await serveTextPuts(broker, {
+      const subscription = await serveI18nPuts(broker, {
         putResource: () =>
           Promise.reject(
-            new InvalidTextError({ kind: 'resource', name: '', path: '', reason: 'not an object' }),
+            new InvalidI18nError({ kind: 'resource', name: '', path: '', reason: 'not an object' }),
           ),
       });
       for (const data of [null, 'text', [1]]) {
-        await broker.$leyyo.publish(textTopics.putResource, { key: 'x', data });
+        await broker.$leyyo.publish(i18nTopics.putResource, { key: 'x', data });
       }
       await until(
         () =>
@@ -150,7 +150,7 @@ describe('changes over a broker', () => {
     const broker = BrokerMemory.create('late-puts').configure({}).optional().attach();
     const written: unknown[] = [];
     // Down: it does not fail the start.
-    const subscription = await serveTextPuts('late-puts', {
+    const subscription = await serveI18nPuts('late-puts', {
       putResource: (value) => {
         written.push(value);
         return Promise.resolve(value);
@@ -161,7 +161,7 @@ describe('changes over a broker', () => {
       // Sent until the waiting puts subscribed and took one.
       await vi.waitFor(
         async () => {
-          await brokerTextSender(broker).send({ entity: 'company.P', key: '2', values: {} });
+          await brokerI18nSender(broker).send({ entity: 'company.P', key: '2', values: {} });
           assert.equal(written.length > 0, true);
         },
         { timeout: 5000, interval: 100 },
@@ -176,7 +176,7 @@ describe('changes over a broker', () => {
   test('[i18n-t56] on a required broker that is down the puts fail with the unavailable error', async () => {
     BrokerMemory.create('down-puts').configure({}).attach();
     await assert.rejects(
-      serveTextPuts('down-puts', { putResource: (value) => Promise.resolve(value) }),
+      serveI18nPuts('down-puts', { putResource: (value) => Promise.resolve(value) }),
       BrokerUnavailableError,
     );
   });

@@ -14,27 +14,27 @@ import {
   Status,
 } from '@leyyo/common-http';
 import type {
-  TextBundle,
-  TextCatalog,
-  TextDoc,
-  TextLanguageMap,
-  TextPlain,
-  TextResource,
-  TextResourceDoc,
-  TextResourcePlain,
-  TextValue,
+  I18nBundle,
+  I18nCatalog,
+  I18nDoc,
+  I18nLanguageMap,
+  I18nPlain,
+  I18nResource,
+  I18nResourceDoc,
+  I18nResourcePlain,
+  I18nValue,
 } from './types.ts';
-import type { TextCatalogType } from './text-catalog-type.ts';
+import type { I18nCatalogType } from './i18n-catalog-type.ts';
 import { FQN } from './leyyo/namespace.ts';
 
-/** Texts of one language by key (`TextPlain`), by name. */
+/** Texts of one language by key (`I18nPlain`), by name. */
 const PLAINS = 'Record<string, Record<string, string>>';
 
-/** Texts in every language by key (`TextDoc`), by name. */
+/** Texts in every language by key (`I18nDoc`), by name. */
 const DOCS = 'Record<string, Record<string, Record<string, string>>>';
 
-/** The answer of `languages` (`TextLanguageMap`). */
-class TextLanguageMapDto implements TextLanguageMap {
+/** The answer of `languages` (`I18nLanguageMap`). */
+class I18nLanguageMapDto implements I18nLanguageMap {
   @Field('leyyo.core.LanguageCode[]')
   publishable!: LanguageCode[];
   @Field('leyyo.core.LanguageCode')
@@ -43,48 +43,48 @@ class TextLanguageMapDto implements TextLanguageMap {
   aliases!: Partial<Record<LanguageCode, LanguageCode>>;
 }
 
-/** A resource in every language, in a list (`TextResourceDoc`). */
-class TextResourceDocDto implements TextResourceDoc {
+/** A resource in every language, in a list (`I18nResourceDoc`). */
+class I18nResourceDocDto implements I18nResourceDoc {
   @Field('string')
   key!: string;
   @Field('Record<string, Record<string, string>>')
-  values!: TextDoc;
+  values!: I18nDoc;
 }
 
-/** A resource in a language, in a list (`TextResourcePlain`). */
-class TextResourcePlainDto implements TextResourcePlain {
+/** A resource in a language, in a list (`I18nResourcePlain`). */
+class I18nResourcePlainDto implements I18nResourcePlain {
   @Field('string')
   key!: string;
   @Field('Record<string, string>')
-  texts!: TextPlain;
+  texts!: I18nPlain;
 }
 
-/** A bundle as the text server keeps it (`TextBundle`). */
-class TextBundleDto implements TextBundle {
+/** A bundle as the text server keeps it (`I18nBundle`). */
+class I18nBundleDto implements I18nBundle {
   @Field('string')
   name!: string;
   @Field('string[]')
   catalogs!: string[];
 }
 
-/** A catalog as the text server keeps it (`TextCatalog`). */
-class TextCatalogDto implements TextCatalog {
+/** A catalog as the text server keeps it (`I18nCatalog`). */
+class I18nCatalogDto implements I18nCatalog {
   @Field('string')
   name!: string;
-  @Field('leyyo.i18n.TextCatalogType')
-  type!: TextCatalogType;
+  @Field('leyyo.i18n.I18nCatalogType')
+  type!: I18nCatalogType;
   @Field('Record<string, Record<string, string>>')
-  values!: Record<string, TextValue>;
+  values!: Record<string, I18nValue>;
 }
 
-/** A resource as the text server keeps it (`TextResource`). */
-class TextResourceDto implements TextResource {
+/** A resource as the text server keeps it (`I18nResource`). */
+class I18nResourceDto implements I18nResource {
   @Field('string')
   entity!: string;
   @Field('string')
   key!: string;
   @Field('Record<string, Record<string, string>>')
-  values!: Record<string, TextValue>;
+  values!: Record<string, I18nValue>;
 }
 
 /** Bundles or catalogs by name, in every language. */
@@ -136,19 +136,19 @@ export class ResourceTextsQuery extends ResourceDocsQuery {
  * Reads texts as the text server produced them for the variations of the read (it applies them,
  * leyyo only sends them): every query key but the reserved
  * `language`, `lang`, `names`, `limit`, `offset`, with all its values. Without a language in the
- * path a text comes in every published language (`TextDoc`), with one as a plain text
- * (`TextPlain`): a language that is not published is read as its alias or the default, never an
+ * path a text comes in every published language (`I18nDoc`), with one as a plain text
+ * (`I18nPlain`): a language that is not published is read as its alias or the default, never an
  * error, and a text missing in it falls back to the default. A name or key that does not exist is
  * left out of the answer. A service reads it through
  * `@leyyo/i18n-http`; the text server, an external service, serves it.
  */
 @Fqn(FQN)
-@HttpApi('/leyyo/i18n/texts')
-export class TextReadApi {
+@HttpApi('/leyyo/i18n/read')
+export class I18nReadApi {
   /** The published languages, the default and the aliases, to resolve a language as the server does. */
-  @Output(TextLanguageMapDto)
+  @Output(I18nLanguageMapDto)
   @Get('/languages')
-  languages(): Promise<TextLanguageMap> {
+  languages(): Promise<I18nLanguageMap> {
     return contract();
   }
 
@@ -156,7 +156,7 @@ export class TextReadApi {
   @Get('/bundles')
   @Output(DOCS)
   @Input(NamesQuery)
-  bundleDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
+  bundleDocs(input: NamesQuery): Promise<Readonly<Record<string, I18nDoc>>> {
     return contract(input);
   }
 
@@ -164,7 +164,7 @@ export class TextReadApi {
   @Get('/:language/bundles')
   @Output(PLAINS)
   @Input(LanguageNamesQuery)
-  bundleTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
+  bundleTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, I18nPlain>>> {
     return contract(input);
   }
 
@@ -172,7 +172,7 @@ export class TextReadApi {
   @Get('/catalogs')
   @Output(DOCS)
   @Input(NamesQuery)
-  catalogDocs(input: NamesQuery): Promise<Readonly<Record<string, TextDoc>>> {
+  catalogDocs(input: NamesQuery): Promise<Readonly<Record<string, I18nDoc>>> {
     return contract(input);
   }
 
@@ -180,7 +180,7 @@ export class TextReadApi {
   @Get('/:language/catalogs')
   @Output(PLAINS)
   @Input(LanguageNamesQuery)
-  catalogTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, TextPlain>>> {
+  catalogTexts(input: LanguageNamesQuery): Promise<Readonly<Record<string, I18nPlain>>> {
     return contract(input);
   }
 
@@ -189,7 +189,7 @@ export class TextReadApi {
   @Input(PickDocsInput)
   @Output(DOCS)
   @Status(200)
-  pickDocs(input: PickDocsInput): Promise<Readonly<Record<string, TextDoc>>> {
+  pickDocs(input: PickDocsInput): Promise<Readonly<Record<string, I18nDoc>>> {
     return contract(input);
   }
 
@@ -198,23 +198,23 @@ export class TextReadApi {
   @Input(PickTextsInput)
   @Output(PLAINS)
   @Status(200)
-  pickTexts(input: PickTextsInput): Promise<Readonly<Record<string, TextPlain>>> {
+  pickTexts(input: PickTextsInput): Promise<Readonly<Record<string, I18nPlain>>> {
     return contract(input);
   }
 
   /** A page of the resources of an entity. */
   @Get('/resources/:entity')
-  @Output(HttpList.type(TextResourceDocDto))
+  @Output(HttpList.type(I18nResourceDocDto))
   @Input(ResourceDocsQuery)
-  resourceDocs(input: ResourceDocsQuery): Promise<HttpList<TextResourceDoc>> {
+  resourceDocs(input: ResourceDocsQuery): Promise<HttpList<I18nResourceDoc>> {
     return contract(input);
   }
 
   /** A page of the resources of an entity in a language. */
   @Get('/:language/resources/:entity')
-  @Output(HttpList.type(TextResourcePlainDto))
+  @Output(HttpList.type(I18nResourcePlainDto))
   @Input(ResourceTextsQuery)
-  resourceTexts(input: ResourceTextsQuery): Promise<HttpList<TextResourcePlain>> {
+  resourceTexts(input: ResourceTextsQuery): Promise<HttpList<I18nResourcePlain>> {
     return contract(input);
   }
 }
@@ -224,7 +224,7 @@ export class TextReadApi {
  * (`i18n.catalogs-changed`, `i18n.resources-changed`, `i18n.bundle-changed`), when it was made, and
  * what changed by name in `data`; `@leyyo/i18n-webhook` checks `data` by its type.
  */
-export class TextChangeNoticeInput {
+export class I18nChangeNoticeInput {
   @Body()
   @Field('leyyo.core.PlainText')
   type!: string;
@@ -238,19 +238,19 @@ export class TextChangeNoticeInput {
 
 /**
  * The webhook of a service: a text server tells it what changed, by name, through `@leyyo/webhook`
- * (`webhookTextNotifier` of `@leyyo/i18n-webhook/notifier`), and the service clears those texts so
- * they are read again (`textWebhookApi` of `@leyyo/i18n-webhook`). Its prefix is the
+ * (`webhookI18nNotifier` of `@leyyo/i18n-webhook/notifier`), and the service clears those texts so
+ * they are read again (`i18nWebhookApi` of `@leyyo/i18n-webhook`). Its prefix is the
  * application's; a call without a valid signature never reaches it.
  */
 @Fqn(FQN)
 @HttpApi('/leyyo/i18n')
-export class TextChangeApi {
+export class I18nChangeApi {
   /** Something changed; an unknown `type` is taken and ignored, so a newer server never fails it. */
   @Post('/changes')
-  @Input(TextChangeNoticeInput)
+  @Input(I18nChangeNoticeInput)
   @Output('undefined')
   @Status(204)
-  changes(input: TextChangeNoticeInput): Promise<void> {
+  changes(input: I18nChangeNoticeInput): Promise<void> {
     return contract(input);
   }
 }
@@ -279,41 +279,41 @@ export class PutBundleInput {
 /** Keeps the bundles of a text server. */
 @Fqn(FQN)
 @HttpApi('/leyyo/i18n/bundles')
-export class TextBundleApi {
+export class I18nBundleApi {
   /** The bundles of the server, a page at a time (`limit`, `offset`), with their catalogs. */
   @Get()
   @Input(PageQuery)
-  @Output(HttpList.type(TextBundleDto))
-  list(input: PageQuery): Promise<HttpList<TextBundle>> {
+  @Output(HttpList.type(I18nBundleDto))
+  list(input: PageQuery): Promise<HttpList<I18nBundle>> {
     return contract(input);
   }
 
   /**
    * The bundle of the name, with its catalogs.
-   * @throws {TextNotFoundError} for a bundle the server does not have.
+   * @throws {I18nNotFoundError} for a bundle the server does not have.
    */
   @Get('/:name')
   @Input(BundlePath)
-  @Output(TextBundleDto)
-  get(input: BundlePath): Promise<TextBundle> {
+  @Output(I18nBundleDto)
+  get(input: BundlePath): Promise<I18nBundle> {
     return contract(input);
   }
 
   /**
    * Writes the bundle whole, created or replaced, and answers it as kept; the services hear the
    * change (`bundleChanged` of the server's notifiers). `by` names the writer in the log.
-   * @throws {InvalidTextError} for a bundle that breaks the model.
+   * @throws {InvalidI18nError} for a bundle that breaks the model.
    */
   @Put('/:name')
   @Input(PutBundleInput)
-  @Output(TextBundleDto)
-  put(input: PutBundleInput): Promise<TextBundle> {
+  @Output(I18nBundleDto)
+  put(input: PutBundleInput): Promise<I18nBundle> {
     return contract(input);
   }
 
   /**
    * Removes the bundle; the services hear it as a bundle with no catalogs.
-   * @throws {TextNotFoundError} for a bundle the server does not have.
+   * @throws {I18nNotFoundError} for a bundle the server does not have.
    */
   @Delete('/:name')
   @Input(BundlePath)
@@ -350,43 +350,43 @@ export class PutCatalogInput {
 /** Keeps the catalogs of a text server. */
 @Fqn(FQN)
 @HttpApi('/leyyo/i18n/catalogs')
-export class TextCatalogApi {
+export class I18nCatalogApi {
   /** The catalogs of the server, a page at a time (`limit`, `offset`), in every language. */
   @Get()
   @Input(PageQuery)
-  @Output(HttpList.type(TextCatalogDto))
-  list(input: PageQuery): Promise<HttpList<TextCatalog>> {
+  @Output(HttpList.type(I18nCatalogDto))
+  list(input: PageQuery): Promise<HttpList<I18nCatalog>> {
     return contract(input);
   }
 
   /**
    * The catalog of the name, in every language.
-   * @throws {TextNotFoundError} for a catalog the server does not have.
+   * @throws {I18nNotFoundError} for a catalog the server does not have.
    */
   @Get('/:name')
   @Input(CatalogPath)
-  @Output(TextCatalogDto)
-  get(input: CatalogPath): Promise<TextCatalog> {
+  @Output(I18nCatalogDto)
+  get(input: CatalogPath): Promise<I18nCatalog> {
     return contract(input);
   }
 
   /**
    * Writes the catalog whole, created or replaced, and answers it as kept; the services hear the
    * change (`catalogsChanged` of the server's notifiers). `by` names the writer in the log.
-   * @throws {InvalidTextError} for a catalog that breaks the model.
+   * @throws {InvalidI18nError} for a catalog that breaks the model.
    * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
   @Put('/:name')
   @Input(PutCatalogInput)
-  @Output(TextCatalogDto)
-  put(input: PutCatalogInput): Promise<TextCatalog> {
+  @Output(I18nCatalogDto)
+  put(input: PutCatalogInput): Promise<I18nCatalog> {
     return contract(input);
   }
 
   /**
    * Removes the catalog; the services hear it as `{}`.
-   * @throws {TextNotFoundError} for a catalog the server does not have.
+   * @throws {I18nNotFoundError} for a catalog the server does not have.
    */
   @Delete('/:name')
   @Input(CatalogPath)
@@ -433,23 +433,23 @@ export class PutResourceInput {
 /** Keeps the resources of a text server. */
 @Fqn(FQN)
 @HttpApi('/leyyo/i18n/resources')
-export class TextResourceApi {
+export class I18nResourceApi {
   /** The resources of the entity, a page at a time (`limit`, `offset`), in every language. */
   @Get('/:entity')
   @Input(EntityResourcesQuery)
-  @Output(HttpList.type(TextResourceDto))
-  list(input: EntityResourcesQuery): Promise<HttpList<TextResource>> {
+  @Output(HttpList.type(I18nResourceDto))
+  list(input: EntityResourcesQuery): Promise<HttpList<I18nResource>> {
     return contract(input);
   }
 
   /**
    * The resource of the entity and key, in every language.
-   * @throws {TextNotFoundError} for a resource the server does not have.
+   * @throws {I18nNotFoundError} for a resource the server does not have.
    */
   @Get('/:entity/:key')
   @Input(ResourcePath)
-  @Output(TextResourceDto)
-  get(input: ResourcePath): Promise<TextResource> {
+  @Output(I18nResourceDto)
+  get(input: ResourcePath): Promise<I18nResource> {
     return contract(input);
   }
 
@@ -457,20 +457,20 @@ export class TextResourceApi {
    * Writes the resource whole, created or replaced, and answers it as kept; the services of the
    * `server` mode hear the change (`resourcesChanged` of the server's notifiers). `by` names the
    * writer in the log.
-   * @throws {InvalidTextError} for a resource that breaks the model.
+   * @throws {InvalidI18nError} for a resource that breaks the model.
    * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
   @Put('/:entity/:key')
   @Input(PutResourceInput)
-  @Output(TextResourceDto)
-  put(input: PutResourceInput): Promise<TextResource> {
+  @Output(I18nResourceDto)
+  put(input: PutResourceInput): Promise<I18nResource> {
     return contract(input);
   }
 
   /**
    * Removes the resource; the services of the `server` mode hear it as `{}`.
-   * @throws {TextNotFoundError} for a resource the server does not have.
+   * @throws {I18nNotFoundError} for a resource the server does not have.
    */
   @Delete('/:entity/:key')
   @Input(ResourcePath)

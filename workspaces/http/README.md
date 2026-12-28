@@ -29,8 +29,8 @@ Stability: stable — follows semantic versioning from 1.0.
 
 # @leyyo/i18n-http
 
-The HTTP channel of the Leyyo text client: `httpTextReader` reads a text server
-(`TextReadApi` of `@leyyo/i18n`), `httpTextSender` sends the resources of a service in the `app`
+The HTTP channel of the Leyyo text client: `httpI18nReader` reads a text server
+(`I18nReadApi` of `@leyyo/i18n`), `httpI18nSender` sends the resources of a service in the `app`
 mode, both through an `HttpClient` of `@leyyo/http`.
 
 ```bash
@@ -39,25 +39,25 @@ npm install @leyyo/i18n-http @leyyo/i18n-client @leyyo/i18n @leyyo/http @leyyo/c
 
 ```ts
 import { HttpClient } from '@leyyo/http';
-import { textHttpAuth } from '@leyyo/i18n';
-import { httpTextReader, httpTextSender } from '@leyyo/i18n-http';
+import { i18nHttpAuth } from '@leyyo/i18n';
+import { httpI18nReader, httpI18nSender } from '@leyyo/i18n-http';
 
 // A JWT is made for every request by the client's tokenProvider (Authorization: Bearer ...).
 new HttpClient({
   name: 'texts',
-  baseUrl: config.textServerUrl,
+  baseUrl: config.i18nServerUrl,
   tokenProvider: () => makeJwt(),
 }).attach();
 
-textClient.configure({
+i18nClient.configure({
   mode: 'app',
-  reader: httpTextReader('texts'),
+  reader: httpI18nReader('texts'),
   // Or an API key, in Api-Key, read for every request.
-  sender: httpTextSender('texts', { headers: textHttpAuth.apiKey(() => secrets.textKey) }),
+  sender: httpI18nSender('texts', { headers: i18nHttpAuth.apiKey(() => secrets.textKey) }),
 });
 ```
 
-- `headers` makes the headers of every request (an API key, a signature; `textHttpAuth` of
+- `headers` makes the headers of every request (an API key, a signature; `i18nHttpAuth` of
   `@leyyo/i18n` has the ready-made ones); `Authorization` and the
   correlation header are written only by the `HttpClient`, `Content-Type`, `Content-Length` and
   `Host` only by the channel, so they are refused there.

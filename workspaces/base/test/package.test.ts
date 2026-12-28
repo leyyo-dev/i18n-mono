@@ -10,15 +10,15 @@ describe('package', () => {
 
 describe('headers', () => {
   test('[i18n-t49] an API key goes in Api-Key; a header the channel writes is refused', async () => {
-    const { textHttpAuth } = await import('@leyyo/i18n');
+    const { i18nHttpAuth } = await import('@leyyo/i18n');
     const { DeveloperError } = await import('@leyyo/core');
-    testMatch.same(await textHttpAuth.resolve(textHttpAuth.apiKey('k1')), { 'Api-Key': 'k1' });
-    testMatch.same(await textHttpAuth.resolve(textHttpAuth.apiKey(() => 'k2', 'Service-Key')), {
+    testMatch.same(await i18nHttpAuth.resolve(i18nHttpAuth.apiKey('k1')), { 'Api-Key': 'k1' });
+    testMatch.same(await i18nHttpAuth.resolve(i18nHttpAuth.apiKey(() => 'k2', 'Service-Key')), {
       'Service-Key': 'k2',
     });
-    testMatch.same(await textHttpAuth.resolve(undefined), {});
+    testMatch.same(await i18nHttpAuth.resolve(undefined), {});
     await assert.rejects(
-      textHttpAuth.resolve(() => ({ 'Content-Type': 'text/plain' })),
+      i18nHttpAuth.resolve(() => ({ 'Content-Type': 'text/plain' })),
       DeveloperError,
     );
   });

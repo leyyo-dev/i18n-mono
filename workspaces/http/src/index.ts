@@ -1,5 +1,5 @@
 import './leyyo/guard.ts';
 
-export { httpTextReader } from './http-text-reader.ts';
-export { httpTextSender } from './http-text-sender.ts';
-export type { TextHttpOptions } from './text-http-options.ts';
+export { httpI18nReader } from './http-i18n-reader.ts';
+export { httpI18nSender } from './http-i18n-sender.ts';
+export type { I18nHttpOptions } from './i18n-http-options.ts';

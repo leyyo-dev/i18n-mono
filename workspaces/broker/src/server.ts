@@ -17,11 +17,11 @@ import {
   type Subscription,
   type WireMessage,
 } from '@leyyo/broker';
-import { InvalidTextError, textTopics, type TextNotifier, type TextResourcePut } from '@leyyo/i18n';
+import { InvalidI18nError, i18nTopics, type I18nNotifier, type I18nResourcePut } from '@leyyo/i18n';
 import { BrokerRef } from './ref.ts';
 import { FQN } from './leyyo/namespace.ts';
 
-const log = logger.named(FQN.of('TextBrokerServer'));
+const log = logger.named(FQN.of('I18nBrokerServer'));
 
 /** Resources per message. */
 const CHUNK = 100;
@@ -40,13 +40,13 @@ const WAIT_MS = 1000;
 class WaitingPuts implements Subscription {
   readonly group: string = `${systemInfo.serviceName ?? 'service'}.${PURPOSE}`;
   private readonly _broker: BrokerBase;
-  private readonly _options: SubscribeOptions<TextResourcePut>;
+  private readonly _options: SubscribeOptions<I18nResourcePut>;
   private _subscription: Subscription | undefined;
   private _cancelWait: StopWork | undefined;
   private _trying: Promise<void> | undefined;
   private _isStopped = false;
 
-  constructor(broker: BrokerBase, options: SubscribeOptions<TextResourcePut>) {
+  constructor(broker: BrokerBase, options: SubscribeOptions<I18nResourcePut>) {
     this._broker = broker;
     this._options = options;
     this._schedule();
@@ -54,7 +54,7 @@ class WaitingPuts implements Subscription {
 
   /** The topics of the consumer: of the one it started, else the one it waits to start. */
   get topics(): readonly string[] {
-    return this._subscription?.topics ?? [textTopics.putResource];
+    return this._subscription?.topics ?? [i18nTopics.putResource];
   }
 
   /**
@@ -97,7 +97,7 @@ class WaitingPuts implements Subscription {
    */
   private _schedule(): void {
     this._cancelWait = backgroundWork.retryLater(
-      'leyyo.i18n.TextBrokerServer.wait',
+      'leyyo.i18n.I18nBrokerServer.wait',
       WAIT_MS,
       () => {
         this._cancelWait = undefined;
@@ -137,7 +137,7 @@ class WaitingPuts implements Subscription {
 }
 
 /** Publishes the changes of a text server, each on the topic of its catalog, entity or bundle. */
-class BrokerTextNotifier implements TextNotifier {
+class BrokerI18nNotifier implements I18nNotifier {
   readonly name: string;
   private readonly _ref: BrokerRef;
 
@@ -146,16 +146,16 @@ class BrokerTextNotifier implements TextNotifier {
     this.name = `broker:${typeof ref === 'string' ? ref : ref.name}`;
   }
 
-  async catalogsChanged(change: Parameters<TextNotifier['catalogsChanged']>[0]): Promise<void> {
+  async catalogsChanged(change: Parameters<I18nNotifier['catalogsChanged']>[0]): Promise<void> {
     for (const [name, doc] of Object.entries(change.catalogs)) {
-      await this._ref.get().publish(textTopics.catalog(name), {
+      await this._ref.get().publish(i18nTopics.catalog(name), {
         key: name,
         data: { catalogs: { [name]: doc } },
       });
     }
   }
 
-  async resourcesChanged(change: Parameters<TextNotifier['resourcesChanged']>[0]): Promise<void> {
+  async resourcesChanged(change: Parameters<I18nNotifier['resourcesChanged']>[0]): Promise<void> {
     const entries = Object.entries(change.values);
     const inputs = [];
     for (let start = 0; start < entries.length; start += CHUNK) {
@@ -167,11 +167,11 @@ class BrokerTextNotifier implements TextNotifier {
         },
       });
     }
-    await this._ref.get().publishMany(textTopics.resource(change.entity), inputs);
+    await this._ref.get().publishMany(i18nTopics.resource(change.entity), inputs);
   }
 
-  async bundleChanged(change: Parameters<TextNotifier['bundleChanged']>[0]): Promise<void> {
-    await this._ref.get().publish(textTopics.bundle(change.bundle), {
+  async bundleChanged(change: Parameters<I18nNotifier['bundleChanged']>[0]): Promise<void> {
+    await this._ref.get().publish(i18nTopics.bundle(change.bundle), {
       key: change.bundle,
       data: { bundle: change.bundle, catalogs: change.catalogs },
     });
@@ -180,38 +180,38 @@ class BrokerTextNotifier implements TextNotifier {
 
 /**
  * A notifier of the text server over a broker of `@leyyo/broker`:
- * `server.notify(brokerTextNotifier('main'))` on the text server, an external service. A catalog
+ * `server.notify(brokerI18nNotifier('main'))` on the text server, an external service. A catalog
  * goes on its own topic, resources at most 100 per message.
  */
-export function brokerTextNotifier(ref: BrokerBase | string = 'main'): TextNotifier {
-  return new BrokerTextNotifier(ref);
+export function brokerI18nNotifier(ref: BrokerBase | string = 'main'): I18nNotifier {
+  return new BrokerI18nNotifier(ref);
 }
 
-/** What `serveTextPuts` writes the resources to: the store of a text server. */
-export interface TextPutTarget {
+/** What `serveI18nPuts` writes the resources to: the store of a text server. */
+export interface I18nPutTarget {
   putResource(value: unknown, by?: string): Promise<unknown>;
 }
 
 /**
  * Takes the resources services send over the broker (`leyyo.i18n.put-resource`) and writes them, checked,
- * with the target: `await serveTextPuts('main', store)`. A resource that breaks the model is
+ * with the target: `await serveI18nPuts('main', store)`. A resource that breaks the model is
  * logged and dropped, never tried again. On an optional broker (`.optional()`) that is down, it
  * does not fail: it logs once and serves the puts once the broker is back.
  * @throws {BrokerUnavailableError} When a required broker is down.
  */
-export async function serveTextPuts(
+export async function serveI18nPuts(
   ref: BrokerBase | string,
-  target: TextPutTarget,
+  target: I18nPutTarget,
 ): Promise<Subscription> {
   const broker = new BrokerRef(ref).get();
-  const options: SubscribeOptions<TextResourcePut> = {
-    topics: textTopics.putResource,
+  const options: SubscribeOptions<I18nResourcePut> = {
+    topics: i18nTopics.putResource,
     purpose: PURPOSE,
     handler: async (message) => {
       try {
         await target.putResource(message.data, 'broker');
       } catch (e) {
-        if (!(e instanceof InvalidTextError)) {
+        if (!(e instanceof InvalidI18nError)) {
           throw e;
         }
         // The body may be anything a publisher sent (null, a list): never read it as a resource.

@@ -1,50 +1,50 @@
 import { BaseError, config, DeveloperError, logger, testResets } from '@leyyo/core';
-import type { RemoteTextSource } from '@leyyo/common-i18n';
+import type { RemoteI18nSource } from '@leyyo/common-i18n';
 import {
-  textCheck,
-  textLanguages,
-  TextSourceModeItems,
-  type TextBundleChange,
-  type TextCatalogsChange,
-  type TextDoc,
-  type TextLanguageMap,
-  type TextPlain,
-  type TextResourcesChange,
-  type TextSourceMode,
-  type TextValue,
-  type TextVariations,
+  i18nCheck,
+  i18nLanguages,
+  I18nSourceModeItems,
+  type I18nBundleChange,
+  type I18nCatalogsChange,
+  type I18nDoc,
+  type I18nLanguageMap,
+  type I18nPlain,
+  type I18nResourcesChange,
+  type I18nSourceMode,
+  type I18nValue,
+  type I18nVariations,
 } from '@leyyo/i18n';
-import type { TextQuery, TextReader, TextSender } from './channels.ts';
-import { TextCache, type CacheKey, type TextSharedCache } from './text-cache.ts';
-import { TextClientConfig } from './config/text-client.config.ts';
+import type { I18nQuery, I18nReader, I18nSender } from './channels.ts';
+import { I18nCache, type CacheKey, type I18nSharedCache } from './i18n-cache.ts';
+import { I18nClientConfig } from './config/i18n-client.config.ts';
 import { ContextVariations } from './context-variations.ts';
 
-const log = logger.named('leyyo.i18n.TextClient');
+const log = logger.named('leyyo.i18n.I18nClient');
 
 /** Query keys the text server keeps for itself; a variation never has one. */
 /** How long the last languages serve after a failed read before the server is asked again (30 s). */
 const LANGUAGES_RETRY_MS = 30_000;
 const RESERVED = new Set(['language', 'lang', 'names', 'limit', 'offset']);
 
-/** Options of `textClient.configure`. */
-export interface TextClientOptions {
+/** Options of `i18nClient.configure`. */
+export interface I18nClientOptions {
   /** Where resources come from: `server` reads them, `app` owns and sends them. */
-  readonly mode: TextSourceMode;
-  /** How the server is read: `httpTextReader('texts')` of `@leyyo/i18n-http`. */
-  readonly reader: TextReader;
+  readonly mode: I18nSourceMode;
+  /** How the server is read: `httpI18nReader('texts')` of `@leyyo/i18n-http`. */
+  readonly reader: I18nReader;
   /**
-   * How resources are sent in the `app` mode: `httpTextSender(...)` of `@leyyo/i18n-http` or
-   * `brokerTextSender(...)` of `@leyyo/i18n-broker`.
+   * How resources are sent in the `app` mode: `httpI18nSender(...)` of `@leyyo/i18n-http` or
+   * `brokerI18nSender(...)` of `@leyyo/i18n-broker`.
    */
-  readonly sender?: TextSender;
+  readonly sender?: I18nSender;
   /**
-   * A cache shared by the pods under the local one: `textCacheOf('main')` of `@leyyo/i18n-cache`;
+   * A cache shared by the pods under the local one: `i18nCacheOf('main')` of `@leyyo/i18n-cache`;
    * only the local cache without it.
    */
-  readonly cache?: TextSharedCache;
+  readonly cache?: I18nSharedCache;
   /**
    * The entries the local cache of the pod keeps at most, 50,000 by default
-   * (`TEXT_CACHE_MAX_LOCAL_ENTRIES`): a key per language, catalog or resource key and variation.
+   * (`I18N_CACHE_MAX_LOCAL_ENTRIES`): a key per language, catalog or resource key and variation.
    * Past it the least recently read entries are evicted (counted, the first one warned of), so
    * texts of rarely read resources are read again from the shared cache or the server.
    */
@@ -58,27 +58,27 @@ export interface TextClientOptions {
    * (`leyyo.i18n.client.invalid-variation-field`). A function (`() => ({ tenant: [...] })`) is
    * for what no field holds. The dimensions are the application's; none by default (i18n-141).
    */
-  readonly variations?: (() => TextVariations) | Readonly<Record<string, string>>;
+  readonly variations?: (() => I18nVariations) | Readonly<Record<string, string>>;
 }
 
 /**
- * What listens to the bundles of a live source; `text-hub.ts` sets it when it loads, so the client
+ * What listens to the bundles of a live source; `i18n-hub.ts` sets it when it loads, so the client
  * does not import it. Returns what stops the listening.
  */
 let liveListener: ((bundles: readonly string[]) => () => void) | undefined;
 
 /**
- * Sets what listens to the bundles of a live source; `textHub` does it.
+ * Sets what listens to the bundles of a live source; `i18nHub` does it.
  * @internal
  */
 export function useLiveListener(listener: (bundles: readonly string[]) => () => void): void {
   liveListener = listener;
 }
 
-/** Options of `textClient.source`. */
-export interface TextSourceOptions {
+/** Options of `i18nClient.source`. */
+export interface I18nSourceOptions {
   /**
-   * Listens to the bundles through the hub (`textHub`) and loads the texts again when one of their
+   * Listens to the bundles through the hub (`i18nHub`) and loads the texts again when one of their
    * catalogs, or a bundle, changes (a webhook brings them too), so new error texts and labels show
    * without a restart; off by default.
    */
@@ -86,11 +86,11 @@ export interface TextSourceOptions {
 }
 
 /**
- * What `textClient.forget` clears, by name: catalogs, bundles, or resources of an entity. A
+ * What `i18nClient.forget` clears, by name: catalogs, bundles, or resources of an entity. A
  * webhook of `@leyyo/i18n-webhook` carries only these names; the texts are read again from the
  * server when they are next used.
  */
-export interface TextForget {
+export interface I18nForget {
   readonly catalogs?: readonly string[];
   readonly bundles?: readonly string[];
   readonly resources?: { readonly entity: string; readonly keys: readonly string[] };
@@ -110,43 +110,43 @@ type Entries = Record<string, Record<string, string | Record<string, string>>>;
  * The texts of a service, read from a text server through cache-aside (`cas` rule): the
  * local cache, the shared one when given (`@leyyo/i18n-cache`), then the server through the
  * reader. Without a language a text comes in
- * every published language (`TextDoc`), with one as a plain text: the language is resolved as the
+ * every published language (`I18nDoc`), with one as a plain text: the language is resolved as the
  * server resolves it (an unpublished one becomes its alias or the default, never an error). A name the server does not have is left
  * out of the answer. Changes come from a broker (`@leyyo/i18n-broker`) or a webhook
  * (`@leyyo/i18n-webhook`), which call the `apply*` methods.
  */
-export interface TextClient {
+export interface I18nClient {
   /** The source mode; `undefined` before `configure`. */
-  readonly mode: TextSourceMode | undefined;
+  readonly mode: I18nSourceMode | undefined;
   /**
    * Sets the client up; called once at start, again only in tests.
    * @throws {DeveloperError} `leyyo.i18n.client.invalid-mode` for a mode that is not `server` or
    * `app`, `leyyo.i18n.client.invalid-max-local-entries` for a `maxLocalEntries` that is not a
    * whole number of 1 or more.
    */
-  configure(options: TextClientOptions): void;
+  configure(options: I18nClientOptions): void;
   /** The catalogs of the bundles, flattened, in every language. */
   bundleValues(
     bundles: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>>;
   /** The catalogs of the bundles, flattened, in a language. */
   bundlePlain(
     bundles: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>>;
   /** The catalogs, in every language. */
   catalogValues(
     catalogs: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>>;
   /** The catalogs, in a language. */
   catalogPlain(
     catalogs: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>>;
   /**
    * The resources of an entity by key, in every language (the `server` mode).
    * @throws {DeveloperError} `leyyo.i18n.client.wrong-mode` in the `app` mode.
@@ -154,15 +154,15 @@ export interface TextClient {
   resourceValues(
     entity: string,
     keys: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>>;
   /** The resources of an entity by key, in a language; the errors of `resourceValues`. */
   resourcePlain(
     entity: string,
     keys: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>>;
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>>;
   /**
    * Sends a resource the service owns to the text server through the sender (the `app` mode).
    * @throws {DeveloperError} `leyyo.i18n.client.wrong-mode` in the `server` mode, and
@@ -171,17 +171,17 @@ export interface TextClient {
   sendResource(
     entity: string,
     key: string,
-    values: Readonly<Record<string, TextValue>>,
+    values: Readonly<Record<string, I18nValue>>,
   ): Promise<void>;
   /**
    * The bundles as a text source of `@leyyo/common-i18n`, without variations:
-   * `texts.useRemote(textClient.source(['company.project.web-ui'], { isLive: true }))`. A
-   * catalog becomes the root the leyyo `txt` rule gives it, so `errorTexts` and `texts.find` see
+   * `i18n.useRemote(i18nClient.source(['company.project.web-ui'], { isLive: true }))`. A
+   * catalog becomes the root the leyyo `txt` rule gives it, so `errorI18n` and `i18n.find` see
    * it: `{project}#errors` the root `{project}.error` (a text per error class), an entity's
    * `#meta`, `#properties` and `#actions` the entity's root under `meta`, `property` and
    * `actions`; any other catalog (an enum, a project's own texts) its own name.
    */
-  source(bundles: readonly string[], options?: TextSourceOptions): RemoteTextSource;
+  source(bundles: readonly string[], options?: I18nSourceOptions): RemoteI18nSource;
   /**
    * Calls the listener after a change of catalogs or a bundle was applied, with their names; a
    * listener that fails is logged. Returns a function that removes it.
@@ -189,27 +189,27 @@ export interface TextClient {
   onChange(listener: (names: readonly string[]) => Promise<void> | void): () => void;
   /**
    * Applies catalogs that changed: kept as the read without variations, the rest cleared.
-   * @throws {InvalidTextError} of `@leyyo/i18n` when the change breaks the model
-   * (`textCheck.catalogsChange`); nothing is applied then.
+   * @throws {InvalidI18nError} of `@leyyo/i18n` when the change breaks the model
+   * (`i18nCheck.catalogsChange`); nothing is applied then.
    */
-  applyCatalogs(change: TextCatalogsChange): Promise<void>;
+  applyCatalogs(change: I18nCatalogsChange): Promise<void>;
   /**
    * Applies resources that changed, the same way.
-   * @throws {InvalidTextError} when the change breaks the model (`textCheck.resourcesChange`).
+   * @throws {InvalidI18nError} when the change breaks the model (`i18nCheck.resourcesChange`).
    */
-  applyResources(change: TextResourcesChange): Promise<void>;
+  applyResources(change: I18nResourcesChange): Promise<void>;
   /**
    * Applies a bundle that changed: its catalogs now.
-   * @throws {InvalidTextError} when the change breaks the model (`textCheck.bundleChange`).
+   * @throws {InvalidI18nError} when the change breaks the model (`i18nCheck.bundleChange`).
    */
-  applyBundle(change: TextBundleChange): Promise<void>;
+  applyBundle(change: I18nBundleChange): Promise<void>;
   /**
    * Clears what changed, by name, from the local cache and the shared one, so the next read takes
    * the texts from the server; then calls the `onChange` listeners with the catalogs and bundles.
    * Nothing is applied from the change itself, so a late or repeated notice never brings back
    * older texts.
    */
-  forget(change: TextForget): Promise<void>;
+  forget(change: I18nForget): Promise<void>;
   /** The catalogs of a bundle, read once and kept; empty for a bundle that does not exist. */
   bundleCatalogs(bundle: string): Promise<readonly string[]>;
   /** Forgets the setup and the local cache. Only for tests. */
@@ -219,28 +219,28 @@ export interface TextClient {
 /** A key of the caches, safe for any name or resource key. */
 const keyOf = (...parts: readonly string[]): string => JSON.stringify(parts);
 
-class TextClientImpl implements TextClient {
-  private _options: TextClientOptions | undefined;
+class I18nClientImpl implements I18nClient {
+  private _options: I18nClientOptions | undefined;
   /** The variations read from the call's fields, when the setup names them. */
   private _contextVariations: ContextVariations | undefined;
-  private _cache: TextCache | undefined;
+  private _cache: I18nCache | undefined;
   private _languages:
-    { readonly map: Promise<TextLanguageMap>; readonly until: number } | undefined;
+    { readonly map: Promise<I18nLanguageMap>; readonly until: number } | undefined;
   private _listeners: ((names: readonly string[]) => Promise<void> | void)[] = [];
 
-  get mode(): TextSourceMode | undefined {
+  get mode(): I18nSourceMode | undefined {
     return this._options?.mode;
   }
 
-  configure(options: TextClientOptions): void {
-    if (!(TextSourceModeItems as readonly string[]).includes(options.mode)) {
+  configure(options: I18nClientOptions): void {
+    if (!(I18nSourceModeItems as readonly string[]).includes(options.mode)) {
       throw new DeveloperError(
         'leyyo.i18n.client.invalid-mode',
         'The text source mode is not known',
         {
           mode: options.mode,
           hint: 'A service reads its resources from the text server (server) or owns them (app).',
-          fix: "Give mode 'server' or 'app': textClient.configure({ mode: 'server', reader }).",
+          fix: "Give mode 'server' or 'app': i18nClient.configure({ mode: 'server', reader }).",
         },
       );
     }
@@ -249,7 +249,7 @@ class TextClientImpl implements TextClient {
       options.variations === undefined || typeof options.variations === 'function'
         ? undefined
         : new ContextVariations(options.variations);
-    const cache = new TextCache(
+    const cache = new I18nCache(
       options.cache,
       options.maxLocalEntries ?? this._env().maxLocalEntries,
     );
@@ -261,23 +261,23 @@ class TextClientImpl implements TextClient {
 
   async bundleValues(
     bundles: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>> {
     return this.catalogValues(await this._catalogsOf(bundles), variations);
   }
 
   async bundlePlain(
     bundles: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>> {
     return this.catalogPlain(await this._catalogsOf(bundles), language, variations);
   }
 
   async catalogValues(
     catalogs: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>> {
     const vary = this._variations(variations);
     return this._read(
       catalogs,
@@ -289,8 +289,8 @@ class TextClientImpl implements TextClient {
   async catalogPlain(
     catalogs: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>> {
     const vary = this._variations(variations);
     const resolved = await this._language(language);
     return this._read(
@@ -306,8 +306,8 @@ class TextClientImpl implements TextClient {
   async resourceValues(
     entity: string,
     keys: readonly string[],
-    variations?: TextVariations,
-  ): Promise<Record<string, TextDoc>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nDoc>> {
     this._mode('server', 'resourceValues');
     const vary = this._variations(variations);
     return this._read(
@@ -324,8 +324,8 @@ class TextClientImpl implements TextClient {
     entity: string,
     keys: readonly string[],
     language: string,
-    variations?: TextVariations,
-  ): Promise<Record<string, TextPlain>> {
+    variations?: I18nVariations,
+  ): Promise<Record<string, I18nPlain>> {
     this._mode('server', 'resourcePlain');
     const vary = this._variations(variations);
     const resolved = await this._language(language);
@@ -342,20 +342,20 @@ class TextClientImpl implements TextClient {
   async sendResource(
     entity: string,
     key: string,
-    values: Readonly<Record<string, TextValue>>,
+    values: Readonly<Record<string, I18nValue>>,
   ): Promise<void> {
     this._mode('app', 'sendResource');
     const sender = this._setup().sender;
     if (sender === undefined) {
       throw new DeveloperError('leyyo.i18n.client.no-sender', 'The text client has no sender', {
         hint: 'In the app mode the service sends its resources to the text server, over HTTP or a broker; the client needs one of them.',
-        fix: "Give a sender: textClient.configure({ mode: 'app', reader, sender: httpTextSender('texts') }).",
+        fix: "Give a sender: i18nClient.configure({ mode: 'app', reader, sender: httpI18nSender('texts') }).",
       });
     }
     await sender.send({ entity, key, values });
   }
 
-  source(bundles: readonly string[], options: TextSourceOptions = {}): RemoteTextSource {
+  source(bundles: readonly string[], options: I18nSourceOptions = {}): RemoteI18nSource {
     const load = async (): Promise<Record<string, Entries>> => {
       const docs = await this.catalogValues(await this._catalogsOf(bundles), {});
       // Every level has no prototype: a name from the server (`__proto__`) is only a key here.
@@ -408,8 +408,8 @@ class TextClientImpl implements TextClient {
     };
   }
 
-  async applyCatalogs(given: TextCatalogsChange): Promise<void> {
-    const change = textCheck.catalogsChange(given);
+  async applyCatalogs(given: I18nCatalogsChange): Promise<void> {
+    const change = i18nCheck.catalogsChange(given);
     const names = Object.keys(change.catalogs);
     const cache = await this._caches();
     await cache.clear(names.map((n) => keyOf('catalog', n)));
@@ -422,8 +422,8 @@ class TextClientImpl implements TextClient {
     await this._changed(names);
   }
 
-  async applyResources(given: TextResourcesChange): Promise<void> {
-    const change = textCheck.resourcesChange(given);
+  async applyResources(given: I18nResourcesChange): Promise<void> {
+    const change = i18nCheck.resourcesChange(given);
     const cache = await this._caches();
     const keys = Object.keys(change.values);
     await cache.clear(keys.map((k) => keyOf('resource', change.entity, k)));
@@ -438,8 +438,8 @@ class TextClientImpl implements TextClient {
     );
   }
 
-  async applyBundle(given: TextBundleChange): Promise<void> {
-    const change = textCheck.bundleChange(given);
+  async applyBundle(given: I18nBundleChange): Promise<void> {
+    const change = i18nCheck.bundleChange(given);
     const cache = await this._caches();
     const subject = keyOf('bundle', change.bundle);
     await cache.clear([subject]);
@@ -452,7 +452,7 @@ class TextClientImpl implements TextClient {
     await this._changed([change.bundle]);
   }
 
-  async forget(change: TextForget): Promise<void> {
+  async forget(change: I18nForget): Promise<void> {
     const catalogs = change.catalogs ?? [];
     const bundles = change.bundles ?? [];
     const resources = change.resources;
@@ -553,8 +553,8 @@ class TextClientImpl implements TextClient {
   }
 
   /** The variations of a read, given or from the setup, as a query and as a cache key. */
-  private _variations(given: TextVariations | undefined): {
-    readonly query: TextQuery;
+  private _variations(given: I18nVariations | undefined): {
+    readonly query: I18nQuery;
     readonly key: string;
   } {
     const variations = given ?? this._fromSetup() ?? {};
@@ -591,7 +591,7 @@ class TextClientImpl implements TextClient {
       const before = this._languages?.map;
       const { languagesTtlMs } = this._env();
       const reading = this._setup().reader.languages();
-      const held: { map: Promise<TextLanguageMap>; until: number } = {
+      const held: { map: Promise<I18nLanguageMap>; until: number } = {
         map: reading,
         until: now + languagesTtlMs,
       };
@@ -612,7 +612,7 @@ class TextClientImpl implements TextClient {
         });
       }
     }
-    return textLanguages.resolve(requested, await this._languages.map);
+    return i18nLanguages.resolve(requested, await this._languages.map);
   }
 
   /**
@@ -648,7 +648,7 @@ class TextClientImpl implements TextClient {
     }
   }
 
-  private _mode(mode: TextSourceMode, method: string): void {
+  private _mode(mode: I18nSourceMode, method: string): void {
     const current = this._setup().mode;
     if (current !== mode) {
       throw new DeveloperError(
@@ -671,7 +671,7 @@ class TextClientImpl implements TextClient {
   }
 
   /** The variations the setup gives a read: its function, or the fields of the call. */
-  private _fromSetup(): TextVariations | undefined {
+  private _fromSetup(): I18nVariations | undefined {
     const given = this._setup().variations;
     if (typeof given === 'function') {
       return given();
@@ -679,14 +679,14 @@ class TextClientImpl implements TextClient {
     return this._contextVariations?.read();
   }
 
-  private _setup(): TextClientOptions {
+  private _setup(): I18nClientOptions {
     if (this._options === undefined) {
       throw new DeveloperError(
         'leyyo.i18n.client.not-configured',
         'The text client is not set up',
         {
           hint: 'The client needs its source mode and the HTTP client of the text server before a read.',
-          fix: "Call textClient.configure({ mode: 'server', reader: httpTextReader('texts') }) at start.",
+          fix: "Call i18nClient.configure({ mode: 'server', reader: httpI18nReader('texts') }) at start.",
         },
       );
     }
@@ -694,13 +694,13 @@ class TextClientImpl implements TextClient {
   }
 
   /** The settings of `I18N_CLIENT_*`; their defaults before the config is loaded. */
-  private _env(): TextClientConfig {
-    return config.isLoaded ? config.get(TextClientConfig) : new TextClientConfig();
+  private _env(): I18nClientConfig {
+    return config.isLoaded ? config.get(I18nClientConfig) : new I18nClientConfig();
   }
 
-  private _caches(): Promise<TextCache> {
+  private _caches(): Promise<I18nCache> {
     const setup = this._setup();
-    this._cache ??= new TextCache(
+    this._cache ??= new I18nCache(
       setup.cache,
       setup.maxLocalEntries ?? this._env().maxLocalEntries,
     );
@@ -708,10 +708,10 @@ class TextClientImpl implements TextClient {
   }
 }
 
-/** The text client of the process: `textClient.configure({ mode: 'server', reader })`. */
-export const textClient: TextClient = new TextClientImpl();
+/** The text client of the process: `i18nClient.configure({ mode: 'server', reader })`. */
+export const i18nClient: I18nClient = new I18nClientImpl();
 
 // Back to the start in a test: testResets.$testRun() of @leyyo/core.
-testResets.register('leyyo.i18n.text-client', () => {
-  textClient.$testReset();
+testResets.register('leyyo.i18n.client', () => {
+  i18nClient.$testReset();
 });

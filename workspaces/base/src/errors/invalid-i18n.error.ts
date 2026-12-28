@@ -9,4 +9,4 @@ import { FQN } from '../leyyo/namespace.ts';
 @ErrorDef(FQN, {
   message: 'The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}',
 })
-export class InvalidTextError extends UnprocessableContentError {}
+export class InvalidI18nError extends UnprocessableContentError {}
