@@ -1,6 +1,6 @@
 {
   "name": "@leyyo/i18n-broker",
-  "version": "2.0.20",
+  "version": "2.0.21",
   "description": "Text changes of a Leyyo text server over a broker: topics per catalog, entity and bundle, the listeners of a service and the publisher of the server",
   "keywords": [
     "leyyo",
@@ -46,7 +46,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.existsSync('src/assets')&&fs.cpSync('src/assets','dist/assets',{recursive:true})\" && leyyo-build manifest",
+    "build": "leyyo build",
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -62,14 +62,14 @@
     "x:type": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@leyyo/core": "^2.0.321",
-    "@leyyo/broker": "^2.0.82",
+    "@leyyo/core": "^2.0.322",
+    "@leyyo/broker": "^2.0.114",
     "@leyyo/i18n": "^2.0.25",
     "@leyyo/i18n-client": "^2.0.26"
   },
   "devDependencies": {
-    "@leyyo/broker": "^2.0.82",
-    "@leyyo/core": "^2.0.321",
+    "@leyyo/broker": "^2.0.114",
+    "@leyyo/core": "^2.0.322",
     "@leyyo/i18n": "*",
     "@leyyo/i18n-client": "*",
     "@leyyo/i18n-testing": "*"

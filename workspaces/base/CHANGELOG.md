@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.26 (2026-12-28)
+
+leyyo build and leyyo extract in place of the build chain and leyyo gen (cli-1087)
+
 ## 2.0.25 (2026-12-28)
 
 I18n replaces Text in every name, reads stand at /leyyo/i18n/read, catalog files go through leyyo sync i18n (i18n-150, cli-1088)
