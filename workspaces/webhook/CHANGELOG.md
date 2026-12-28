@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.25 (2026-12-28)
+
+a write of a catalog, bundle or resource names the version it was read at: If-Match, 412 I18nChangedError (i18n-151)
+
 ## 2.0.24 (2026-12-28)
 
 leyyo build and leyyo extract in place of the build chain and leyyo gen (cli-1087)

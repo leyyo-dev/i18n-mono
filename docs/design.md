@@ -83,6 +83,14 @@ error classes, literals and enums, entity fields) and sent by `leyyo sync i18n`,
 the texts the text server lacks (`i18nCatalogFiles.merge`) and never overwrites one; a developer or
 a pipeline runs them once per release, never a service at start (2026-11-10).
 
+### 2.2 Versions of a write
+
+A `PUT` writes a catalog, a bundle or a resource whole, so two writers that both read first would
+lose one's texts (i18n-151, 2026-12-28). The version is the `ETag` of HTTP and the condition its
+`If-Match` (RFC 9110 13.1), as for the records of leyyo/entity-mono, not a field of the catalog: the
+model, the files and the checks stay as they are. The tag is strong and opaque; how the server makes
+it is its own business. The condition is optional in the contract; `leyyo sync i18n` always sends one.
+
 ## 3. Variations
 
 The variations of a read (`?tenant=velo&device=mobile&device=tablet`) belong to the application:

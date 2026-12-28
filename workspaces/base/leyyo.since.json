@@ -18,6 +18,7 @@
   "leyyo.i18n.I18nCatalogType#properties": "2.0.0",
   "leyyo.i18n.I18nChangeApi": "2.0.0",
   "leyyo.i18n.I18nChangeApi.changes": "2.0.0",
+  "leyyo.i18n.I18nChangedError": "2.0.0",
   "leyyo.i18n.I18nFileVersionError": "2.0.0",
   "leyyo.i18n.I18nNotFoundError": "2.0.0",
   "leyyo.i18n.I18nReadApi": "2.0.0",

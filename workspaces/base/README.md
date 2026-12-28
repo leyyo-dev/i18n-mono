@@ -88,6 +88,12 @@ A text server, an application of any namespace, serves them by extending them:
 (`@leyyo/server` 2.0.160 or later; not from a `@Lazy()` controller). The paths stay under `/leyyo/`; a
 route the class adds itself there is refused.
 
+Two writers never lose each other's texts: a `GET` of one catalog, bundle or resource answers its
+version as a strong `ETag`, and a `PUT` names it in `If-Match` (or `If-None-Match: *` to write only a
+new one). A server that finds another version writes nothing and answers 412, `I18nChangedError`; the
+writer reads again and puts its change on what it finds. Without a condition a `PUT` replaces what is
+there (i18n-t152).
+
 The criteria of a read are the keys of its query but `language`, `lang`, `names`, `limit` and
 `offset`: `GET /leyyo/i18n/read/tr/bundles/company.project.web?tenant=velo&device=mobile`.
 
@@ -106,4 +112,5 @@ an API key in `Api-Key`; `resolve(headers)` refuses a header the channel writes 
 | `UnknownLanguageError`     | 422    | a text is written in a language that is not a code of ISO 639-1      |
 | `LanguageNotEditableError` | 422    | a text is written in a known language the server does not take       |
 | `I18nFileVersionError`     | 422    | a catalog file was written by another major or minor of this package |
+| `I18nChangedError`         | 412    | a write names a version the texts are no longer at                   |
 | `I18nNotFoundError`        | 404    | a catalog, bundle or resource does not exist                         |

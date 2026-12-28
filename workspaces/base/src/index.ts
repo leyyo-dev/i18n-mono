@@ -15,6 +15,7 @@ export {
   ResourceDocsQuery,
   ResourcePath,
   ResourceTextsQuery,
+  I18nWriteConditions,
   I18nBundleApi,
   I18nCatalogApi,
   I18nChangeApi,
@@ -25,6 +26,7 @@ export {
 export { InvalidI18nError } from './errors/invalid-i18n.error.ts';
 export { LanguageNotEditableError } from './errors/language-not-editable.error.ts';
 export { I18nFileVersionError } from './errors/i18n-file-version.error.ts';
+export { I18nChangedError } from './errors/i18n-changed.error.ts';
 export { I18nNotFoundError } from './errors/i18n-not-found.error.ts';
 export { UnknownLanguageError } from './errors/unknown-language.error.ts';
 export { I18nCatalogTypeItems, type I18nCatalogType } from './i18n-catalog-type.ts';

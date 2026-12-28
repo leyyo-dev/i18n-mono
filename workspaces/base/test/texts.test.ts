@@ -1,6 +1,7 @@
 import { describe, test } from 'vitest';
 import { strict as assert } from 'node:assert';
 import {
+  I18nChangedError,
   InvalidI18nError,
   LanguageNotEditableError,
   I18nCatalogTypeItems,
@@ -28,6 +29,7 @@ describe('en texts', () => {
     for (const cls of [
       InvalidI18nError,
       LanguageNotEditableError,
+      I18nChangedError,
       I18nNotFoundError,
       UnknownLanguageError,
       I18nFileVersionError,

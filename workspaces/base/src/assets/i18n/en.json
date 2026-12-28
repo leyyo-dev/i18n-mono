@@ -14,6 +14,7 @@
   "leyyo.i18n.error": {
     "InvalidI18nError": "The text {{kind}} {{name}} is not valid at {{path}}: {{reason}}",
     "I18nNotFoundError": "The text {{kind}} {{name}} does not exist",
+    "I18nChangedError": "The text {{kind}} {{name}} changed since it was read",
     "UnknownLanguageError": "The text {{kind}} {{name}} has the unknown language {{language}} at {{path}}",
     "LanguageNotEditableError": "The text {{kind}} {{name}} has the language {{language}} at {{path}}, which is not editable",
     "I18nFileVersionError": "The text file {{name}} has version {{version}}, not {{expected}}"

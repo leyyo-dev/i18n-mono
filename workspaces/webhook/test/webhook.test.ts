@@ -13,14 +13,18 @@ import { testMatch, testTool } from '@leyyo/core/testing';
 import { HttpClient } from '@leyyo/http';
 import { MemoryHttpClientProvider, type MemoryHttpClientHandler } from '@leyyo/http/testing';
 import {
+  I18nCatalogApi,
+  I18nChangedError,
   i18nCheck,
   I18nReadApi,
   i18nResolver,
   I18nResourceApi,
   type LanguageNamesQuery,
   type NamesQuery,
+  type PutCatalogInput,
   type PickTextsInput,
   type PutResourceInput,
+  type I18nCatalog,
   type I18nDoc,
   type I18nLanguageMap,
   type I18nPlain,
@@ -31,7 +35,7 @@ import { httpI18nReader, httpI18nSender } from '@leyyo/i18n-http';
 import { i18nWebhookApi, I18N_CHANGE_TYPES, type I18nChangeNotice } from '@leyyo/i18n-webhook';
 import { webhookI18nNotifier } from '@leyyo/i18n-webhook/notifier';
 import { dataProtection, keyRing } from '@leyyo/protect';
-import { Controller, HTTP_REQUEST, httpServer } from '@leyyo/server';
+import { Controller, HTTP_REQUEST, HTTP_RESPONSE, httpServer } from '@leyyo/server';
 import { NodeHttpProvider } from '@leyyo/server-node';
 import { webhookEndpoints, webhooks } from '@leyyo/webhook';
 import { webhookReceivers } from '@leyyo/webhook-receiver';
@@ -139,6 +143,27 @@ class ResourceController extends I18nResourceApi {
   }
 }
 
+/** The writes of each catalog of `CatalogController`: its version. */
+const written = new Map<string, { readonly version: number; readonly catalog: I18nCatalog }>();
+
+@Fqn('velo.texts.CatalogController')
+@Controller()
+class CatalogController extends I18nCatalogApi {
+  override put(input: PutCatalogInput, ctx?: HandlerContext): Promise<I18nCatalog> {
+    const { name, type, values, ifMatch, ifNoneMatch } = input;
+    const current = written.get(name);
+    const isAt = ifMatch === undefined || ifMatch === `"v${String(current?.version)}"`;
+    if (!isAt || (ifNoneMatch === '*' && current !== undefined)) {
+      throw new I18nChangedError({ kind: 'catalog', name });
+    }
+    const version = (current?.version ?? 0) + 1;
+    const catalog = i18nCheck.catalog({ name, type, values });
+    written.set(name, { version, catalog });
+    ctx?.find(HTTP_RESPONSE)?.setHeader('ETag', `"v${String(version)}"`);
+    return Promise.resolve(catalog);
+  }
+}
+
 /** Every request of the HTTP clients, sent to the local server: the reader and the webhooks. */
 const forward: MemoryHttpClientHandler = async (request) => {
   const body = request.body instanceof Uint8Array ? request.body : undefined;
@@ -199,6 +224,7 @@ beforeAll(async () => {
     controllers: [
       ReadController,
       ResourceController,
+      CatalogController,
       i18nWebhookApi({
         secrets: () => [secret],
         onChange: (change) => {
@@ -269,6 +295,25 @@ describe('over HTTP', () => {
       await i18nClient.resourcePlain('company.p.Product', ['3425678|03', 'none'], 'tr', {}),
       { '3425678|03': { name: 'Bmw 316 XU' } },
     );
+  });
+
+  test('[i18n-t152] a write that names the version it read is refused with 412 once another writer was first, so nothing of that one is lost', async () => {
+    const put = (en: string, headers: Record<string, string>): Promise<Response> =>
+      fetch(`${base}/leyyo/i18n/catalogs/company.p`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ type: 'catalog', values: { title: { en } } }),
+      });
+    const created = await put('Tasks', { 'If-None-Match': '*' });
+    assert.equal(created.status, 200);
+    const read = created.headers.get('etag') ?? '';
+    assert.equal(read, '"v1"');
+    assert.equal((await put('Again', { 'If-None-Match': '*' })).status, 412);
+    assert.equal((await put('My tasks', { 'If-Match': read })).status, 200);
+    const late = await put('Late', { 'If-Match': read });
+    assert.equal(late.status, 412);
+    testMatch.like(await late.json(), { name: 'leyyo.i18n.I18nChangedError' });
+    testMatch.same(written.get('company.p')?.catalog.values, { title: { en: 'My tasks' } });
   });
 
   test('[i18n-t133] resource and bundle notices clear by name; a notice of an unknown type is taken and ignored', async () => {

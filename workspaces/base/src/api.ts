@@ -4,6 +4,7 @@ import {
   contract,
   Delete,
   Get,
+  Header,
   HttpApi,
   HttpList,
   PageQuery,
@@ -255,6 +256,23 @@ export class I18nChangeApi {
   }
 }
 
+/**
+ * The conditions of a write (RFC 9110 13.1): `If-Match` with the `ETag` the writer read writes only
+ * while the texts are at that version, `If-None-Match: *` only while there are none. Otherwise the
+ * answer is 412 (`I18nChangedError`) and nothing is written: the writer reads again and puts its
+ * change on what it finds. Without a condition the write replaces what is there, also what another
+ * writer saved since it was read.
+ * @see RFC 9110 13.1
+ */
+export class I18nWriteConditions {
+  @Header('If-Match')
+  @Field('leyyo.core.PlainText | undefined')
+  ifMatch?: string;
+  @Header('If-None-Match')
+  @Field('leyyo.core.PlainText | undefined')
+  ifNoneMatch?: string;
+}
+
 /** A bundle named in the path. */
 export class BundlePath {
   @Path()
@@ -263,7 +281,7 @@ export class BundlePath {
 }
 
 /** Writes a bundle whole; its name is the one of the path. */
-export class PutBundleInput {
+export class PutBundleInput extends I18nWriteConditions {
   @Path()
   @Field('leyyo.core.PlainText')
   name!: string;
@@ -289,7 +307,8 @@ export class I18nBundleApi {
   }
 
   /**
-   * The bundle of the name, with its catalogs.
+   * The bundle of the name, with its catalogs. Its `ETag` is the version of the bundle, a strong tag that
+   * changes with every write (`"v7"`); a write names it in `If-Match`.
    * @throws {I18nNotFoundError} for a bundle the server does not have.
    */
   @Get('/:name')
@@ -301,8 +320,10 @@ export class I18nBundleApi {
 
   /**
    * Writes the bundle whole, created or replaced, and answers it as kept; the services hear the
-   * change (`bundleChanged` of the server's notifiers). `by` names the writer in the log.
+   * change (`bundleChanged` of the server's notifiers). `by` names the writer in the log. The
+   * answer carries the new `ETag`.
    * @throws {InvalidI18nError} for a bundle that breaks the model.
+   * @throws {I18nChangedError} for a bundle at another version than the write names (412).
    */
   @Put('/:name')
   @Input(PutBundleInput)
@@ -331,7 +352,7 @@ export class CatalogPath {
 }
 
 /** Writes a catalog whole; its name is the one of the path. */
-export class PutCatalogInput {
+export class PutCatalogInput extends I18nWriteConditions {
   @Path()
   @Field('leyyo.core.PlainText')
   name!: string;
@@ -360,7 +381,8 @@ export class I18nCatalogApi {
   }
 
   /**
-   * The catalog of the name, in every language.
+   * The catalog of the name, in every language. Its `ETag` is the version of the catalog, a strong tag that
+   * changes with every write (`"v7"`); a write names it in `If-Match`.
    * @throws {I18nNotFoundError} for a catalog the server does not have.
    */
   @Get('/:name')
@@ -372,8 +394,10 @@ export class I18nCatalogApi {
 
   /**
    * Writes the catalog whole, created or replaced, and answers it as kept; the services hear the
-   * change (`catalogsChanged` of the server's notifiers). `by` names the writer in the log.
+   * change (`catalogsChanged` of the server's notifiers). `by` names the writer in the log. The
+   * answer carries the new `ETag`.
    * @throws {InvalidI18nError} for a catalog that breaks the model.
+   * @throws {I18nChangedError} for a catalog at another version than the write names (412).
    * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
@@ -414,7 +438,7 @@ export class ResourcePath {
 }
 
 /** Writes a resource whole; its entity and key are the ones of the path. */
-export class PutResourceInput {
+export class PutResourceInput extends I18nWriteConditions {
   @Path()
   @Field('leyyo.core.PlainText')
   entity!: string;
@@ -443,7 +467,8 @@ export class I18nResourceApi {
   }
 
   /**
-   * The resource of the entity and key, in every language.
+   * The resource of the entity and key, in every language. Its `ETag` is the version of the resource, a strong tag that
+   * changes with every write (`"v7"`); a write names it in `If-Match`.
    * @throws {I18nNotFoundError} for a resource the server does not have.
    */
   @Get('/:entity/:key')
@@ -456,8 +481,9 @@ export class I18nResourceApi {
   /**
    * Writes the resource whole, created or replaced, and answers it as kept; the services of the
    * `server` mode hear the change (`resourcesChanged` of the server's notifiers). `by` names the
-   * writer in the log.
+   * writer in the log. The answer carries the new `ETag`.
    * @throws {InvalidI18nError} for a resource that breaks the model.
+   * @throws {I18nChangedError} for a resource at another version than the write names (412).
    * @throws {UnknownLanguageError} for a text in a language that is not a code of ISO 639-1.
    * @throws {LanguageNotEditableError} for a text in a language the server does not take.
    */
