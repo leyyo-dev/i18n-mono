@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.13 (2026-12-28)
+
+raise the floors of the leyyo ranges to the versions the code needs
+
 ## 2.0.12 (2026-12-28)
 
 I18n replaces Text in every name, reads stand at /leyyo/i18n/read, catalog files go through leyyo sync i18n (i18n-150, cli-1088)
