@@ -3,6 +3,7 @@
 import { defineLiteral } from '@leyyo/core';
 import { TextCatalogTypeItems } from './text-catalog-type.ts';
 import { TextSourceModeItems } from './text-source-mode.ts';
+import { FQN } from './leyyo/namespace.ts';
 
-defineLiteral(TextCatalogTypeItems, 'leyyo.i18n.TextCatalogType');
-defineLiteral(TextSourceModeItems, 'leyyo.i18n.TextSourceMode');
+defineLiteral(TextCatalogTypeItems, FQN.of('TextCatalogType'));
+defineLiteral(TextSourceModeItems, FQN.of('TextSourceMode'));

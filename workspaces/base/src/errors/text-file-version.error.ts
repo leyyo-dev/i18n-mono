@@ -1,5 +1,5 @@
 import { ErrorDef, UnprocessableContentError } from '@leyyo/core';
-import { FQN } from '../namespace.ts';
+import { FQN } from '../leyyo/namespace.ts';
 
 /**
  * A catalog file (`TextCatalogFile`) written by another major or minor version of `@leyyo/i18n`

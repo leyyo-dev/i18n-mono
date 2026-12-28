@@ -25,7 +25,7 @@ import type {
   TextValue,
 } from './types.ts';
 import type { TextCatalogType } from './text-catalog-type.ts';
-import { FQN } from './namespace.ts';
+import { FQN } from './leyyo/namespace.ts';
 
 /** Texts of one language by key (`TextPlain`), by name. */
 const PLAINS = 'Record<string, Record<string, string>>';

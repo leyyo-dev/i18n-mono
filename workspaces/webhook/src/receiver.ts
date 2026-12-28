@@ -4,6 +4,7 @@ import { textClient } from '@leyyo/i18n-client';
 import { Controller } from '@leyyo/server';
 import { VerifyWebhook, type WebhookSecrets } from '@leyyo/webhook-receiver';
 import { textNoticeReader, type TextChangeNotice } from './notice.ts';
+import { FQN } from './leyyo/namespace.ts';
 
 /** How the webhook knows the text server, and what the service does after a change was cleared. */
 export interface TextWebhookOptions {
@@ -76,7 +77,7 @@ export function textWebhookApi(options: TextWebhookOptions): AnyClass {
   handlers = options;
   if (made === undefined) {
     const { endpointId, ids } = options;
-    @Fqn('leyyo.i18n.webhook.TextChangeController')
+    @Fqn(FQN)
     @Controller()
     @VerifyWebhook({
       secrets: secretsNow,

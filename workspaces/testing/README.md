@@ -57,4 +57,4 @@ an application installed with `npm ci --omit=dev` carries neither it nor Vitest.
 
 ## Exports
 
-- `guardSuite`: the guard tests of a package (`src/guard.ts`, the first import of its entry point): it is registered once, and loading a second copy fails with `leyyo.core.package.duplicate`.
+- `guardSuite`: the guard tests of a package (`src/leyyo/guard.ts`, the first import of its entry point): it is registered once, and loading a second copy fails with `leyyo.core.package.duplicate`.

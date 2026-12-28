@@ -1,5 +1,5 @@
 import { ErrorDef, NotFoundError } from '@leyyo/core';
-import { FQN } from '../namespace.ts';
+import { FQN } from '../leyyo/namespace.ts';
 
 /** A catalog, a bundle or a resource that does not exist; `kind` says which. */
 @ErrorDef(FQN, {

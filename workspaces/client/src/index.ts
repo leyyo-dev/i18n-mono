@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 
 export type { TextQuery, TextReader, TextSender } from './channels.ts';
 export { TextClientConfig } from './config/text-client.config.ts';

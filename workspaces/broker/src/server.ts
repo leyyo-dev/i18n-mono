@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 import {
   backgroundWork,
   BaseError,
@@ -19,8 +19,9 @@ import {
 } from '@leyyo/broker';
 import { InvalidTextError, textTopics, type TextNotifier, type TextResourcePut } from '@leyyo/i18n';
 import { BrokerRef } from './ref.ts';
+import { FQN } from './leyyo/namespace.ts';
 
-const log = logger.named('leyyo.i18n.TextBrokerServer');
+const log = logger.named(FQN.of('TextBrokerServer'));
 
 /** Resources per message. */
 const CHUNK = 100;

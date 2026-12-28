@@ -1,4 +1,4 @@
-import './guard.ts';
+import './leyyo/guard.ts';
 import { webhooks } from '@leyyo/webhook';
 import type {
   TextBundleChange,

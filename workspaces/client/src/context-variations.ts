@@ -1,5 +1,6 @@
 import { $leyyoAslFields, asl, DeveloperError, token, type AslField } from '@leyyo/core';
 import type { TextVariations } from '@leyyo/i18n';
+import { FQN } from './leyyo/namespace.ts';
 
 /** A dimension ready to read: the fields of its name and the path inside their value. */
 interface Dimension {
@@ -15,7 +16,7 @@ interface CallVariations {
   readonly isComplete: boolean;
 }
 
-const CALL_VARIATIONS = token<CallVariations>('leyyo.i18n.client.CallVariations', {
+const CALL_VARIATIONS = token<CallVariations>(FQN.of('CallVariations'), {
   snapshot: 'omit',
 });
 
