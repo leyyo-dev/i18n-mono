@@ -12,6 +12,8 @@
 <!-- banner:end -->
 <!-- prettier-ignore-end -->
 
+_Localized text catalogs, resource bundles, and a contract for remote text sources._
+
 🟩 leyyo
 🟩 monorepo
 
