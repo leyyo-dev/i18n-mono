@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.28 (2026-12-29)
+
+docs: the use cases against the official NestJS 12 packages
+
 ## 2.0.27 (2026-12-28)
 
 a write of a catalog, bundle or resource names the version it was read at: If-Match, 412 I18nChangedError (i18n-151)

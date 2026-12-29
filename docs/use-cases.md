@@ -335,19 +335,43 @@ service at start: sending texts is a release step, not something every pod does 
 
 **i18n-u29**
 
-## Plural texts (planned, todo [2])
+## Plural texts
 
 **Situation.** "1 order" / "3 orders": Turkish needs one form, English two, Arabic six.
 
-**In NestJS.** `nestjs-i18n` supports plural forms today; here Nest is ahead.
+**In NestJS.** `@nestjs/i18n` has them: a text is an object with one form per plural category
+(`{ "one": "{count} order", "other": "{count} orders" }`), `args.count` picks the form with
+`Intl.PluralRules`, else `other`. The keys are typed, so a plural text read without `count` does not
+compile.
 
-**What Leyyo offers.** Planned: a text that takes a `count` and has one form per plural category
-of the language, chosen with `Intl.PluralRules`; the catalogs, `i18n.find` of
-`@leyyo/common-i18n`, the `t` helper of `@leyyo/template` and the export format of the catalogs take
-it together. It is not built yet.
+**What Leyyo offers.** The same choice in the text files: `i18n.find` and `i18n.show` of
+`@leyyo/common-i18n` pick a form by a number in `params.count`. The forms are variations of the key:
+`key#one`, `key#few`, `key#many`, ... by `Intl.PluralRules` of the language, else `key#other`, else
+the key itself (common-t2257).
+
+```json
+{ "velo.shop.Stock": { "left#one": "{{count}} bike left", "left#other": "{{count}} bikes left" } }
+```
+
+```ts
+i18n.show('velo.shop.Stock', 'left', { params: { count: 5 } }); // '5 bikes left'
+```
+
+A text of the text server has one form. A text there that differs by a count is written with
+conditions over it (`{{#isOne}}...{{/isOne}}`), and the caller gives the cases of the count.
 
 **What it brings.**
 
-- Plural forms on the text server, the error texts and the templates alike, once it exists.
+- At parity with NestJS in the text files: every plural category of a language, with no library.
+- A language without forms of its own falls back as any text does, and a text without forms takes
+  `count` as any other param.
+- NestJS is ahead in two points: the missing `count` is found by the compiler, where Leyyo gives the
+  plain key or its text while running, and a catalog of any source may hold the forms, where the
+  text server of Leyyo holds none.
+
+**Why it is shaped this way.** A form is a text of its own, so a language file stays a flat list of
+texts and a translator adds a form as any other text. The text server keeps a value as one string,
+with neither ICU MessageFormat nor an object of forms (decided 2026-12-16, `docs/design.md`), so its
+editor, its export and its readers know one kind of value.
 
 **i18n-u30**

@@ -73,6 +73,8 @@ Every export and import of a catalog has one shape (`I18nCatalogFile`, 2026-11-1
 - `leyyo sync i18n --out <dir> --languages en,tr` of leyyo/cli-mono writes the files of a project from its
   sources and its `assets/i18n`; `leyyo sync i18n --url <text server>` adds the texts it lacks to the
   text server's catalogs. Run by a developer or a pipeline once per release, never by a service.
+- A mistyped key is reported before the start by `leyyo/text-key` of `@leyyo/cli-eslint` (a warning),
+  unless the package reads its texts from a server.
 
 ## The contracts
 
